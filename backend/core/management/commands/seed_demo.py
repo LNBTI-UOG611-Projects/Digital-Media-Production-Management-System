@@ -53,6 +53,36 @@ class Command(BaseCommand):
         parser.add_argument("--reset", action="store_true", help="Delete existing data first")
         parser.add_argument("--apps", nargs="+", help="Only load these apps, e.g. --apps accounts clients")
 
+    def add_current_week_demo(self):
+        """Demo work for THIS week (relative to the day you run the seed), so dashboards are never empty."""
+        from datetime import datetime, time, timedelta
+
+        from django.utils import timezone
+
+        from apps.accounts.models import User
+        from apps.assignments.models import Assignment
+        from apps.employees.models import LeaveRequest
+        from apps.projects.models import ProjectRole
+
+        monday = timezone.localdate() - timedelta(days=timezone.localdate().weekday())
+
+        def at(day, hour):
+            return timezone.make_aware(datetime.combine(monday + timedelta(days=day), time(hour)))
+
+        ishara, kasun, nadeesha = (User.objects.get(username=n) for n in ("ishara", "kasun", "nadeesha"))
+
+        def give(project_id, role_type, user, start, end):
+            role = ProjectRole.objects.create(project_id=project_id, role_type=role_type)
+            Assignment.objects.create(project_role=role, user=user, status="confirmed", from_time=start, to_time=end)
+
+        give(3, "Videographer", ishara, at(1, 9), at(2, 17))          # Tue and Wed: pickup shoot
+        give(2, "Photographer", kasun, at(0, 9), at(0, 17))           # Monday
+        give(1, "Voice-over Artist", nadeesha, at(1, 13), at(1, 16))  # Tue afternoon re-record
+        give(2, "Videographer", ishara, at(3, 9), at(3, 13))          # Thu morning...
+        give(3, "Videographer", ishara, at(3, 11), at(3, 15))         # ...overlaps: a double booking
+        LeaveRequest.objects.create(employee=nadeesha.employee_profile, status="approved",
+                                    from_date=monday + timedelta(days=4), to_date=monday + timedelta(days=4))
+
     @transaction.atomic
     def handle(self, *args, **opts):
         data = json.loads(DATA.read_text())
@@ -97,5 +127,7 @@ class Command(BaseCommand):
         with connection.cursor() as cur:
             for s in statements:
                 cur.execute(s)
+        if {"users", "employee_profile", "project", "project_role", "assignment", "leave_request"} <= set(tables):
+            self.add_current_week_demo()
         self.stdout.write(self.style.SUCCESS(f"Loaded {total} rows into {len(tables)} tables."))
         self.stdout.write(f"Demo password for all users: {DEMO_PASSWORD}")
