@@ -1,16 +1,17 @@
 """Numbers for the Manager dashboard. Plain Django ORM only, so it works on PostgreSQL and SQLite."""
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 
-from apps.assignments.models import Assignment, Task
+from apps.assignments.models import Assignment
 from apps.deliverables.models import DeliverableVersion
 from apps.employees.models import EmployeeProfile, LeaveRequest
 from apps.finance.models import Invoice
 from apps.freelancers.models import FreelancerProfile, JobApplication, OpenRole
 from apps.projects.models import Project
 from apps.resources.models import EquipmentBooking
+from core.db import count_many
 
 ACTIVE_ASSIGNMENT = ~Q(status__in=("cancelled", "declined"))
 EDIT_WORDS = ("edit", "colour", "color", "sound", "mix")
@@ -37,7 +38,8 @@ def _money(value) -> str:
     return f"LKR {int(value):,}" if value is not None else "Not stated"
 
 
-def build_manager_dashboard(ref: date) -> dict:
+def week_schedule(ref: date) -> dict:
+    """Who works when in the week containing ref, and each employee's workload. Three queries."""
     monday = ref - timedelta(days=ref.weekday())
     sunday = monday + timedelta(days=6)
     days = [monday + timedelta(days=i) for i in range(7)]
@@ -96,13 +98,28 @@ def build_manager_dashboard(ref: date) -> dict:
             capacity_total += capacity
     workload.sort(key=lambda w: -w["percent"])
     utilisation = round(100 * busy_total / capacity_total) if capacity_total else 0
+    return {"monday": monday, "sunday": sunday, "days": days, "assignments": assignments,
+            "schedule": schedule, "workload": workload, "utilisation": utilisation}
 
-    # ---- pending actions
-    pending_leave = LeaveRequest.objects.filter(status="pending").count()
-    new_requests = JobApplication.objects.filter(status="submitted", open_role__status="open").count()
-    to_check = DeliverableVersion.objects.filter(visibility="internal").count()
-    to_vet = FreelancerProfile.objects.filter(tier="applicant").count()
-    overdue_gear = EquipmentBooking.objects.filter(status="checked_out", to_time__lt=timezone.now()).count()
+
+def build_manager_dashboard(ref: date) -> dict:
+    week = week_schedule(ref)
+    monday, sunday, days = week["monday"], week["sunday"], week["days"]
+    schedule, workload, utilisation = week["schedule"], week["workload"], week["utilisation"]
+
+    # ---- pending actions (all counted in one round trip)
+    open_apps = JobApplication.objects.filter(open_role__status="open", status__in=OPEN_APPLICATION)
+    counts = count_many(
+        pending_leave=LeaveRequest.objects.filter(status="pending"),
+        new_requests=JobApplication.objects.filter(status="submitted", open_role__status="open"),
+        to_check=DeliverableVersion.objects.filter(visibility="internal"),
+        to_vet=FreelancerProfile.objects.filter(tier="applicant"),
+        overdue_gear=EquipmentBooking.objects.filter(status="checked_out", to_time__lt=timezone.now()),
+        open_roles=OpenRole.objects.filter(status="open"),
+        open_apps=open_apps,
+    )
+    pending_leave, new_requests, to_check, to_vet, overdue_gear, open_roles = (
+        counts[k] for k in ("pending_leave", "new_requests", "to_check", "to_vet", "overdue_gear", "open_roles"))
     pending_actions = [
         {"label": "Approve leave requests", "count": pending_leave, "href": "/manager/leave"},
         {"label": "Review freelancer job requests", "count": new_requests, "href": "/manager/job-board"},
@@ -112,8 +129,6 @@ def build_manager_dashboard(ref: date) -> dict:
     ]
 
     # ---- job board
-    open_roles = OpenRole.objects.filter(status="open").count()
-    open_apps = JobApplication.objects.filter(open_role__status="open", status__in=OPEN_APPLICATION)
     applicants = [
         {
             "name": a.freelancer.user.get_full_name() or a.freelancer.user.username,
@@ -128,7 +143,11 @@ def build_manager_dashboard(ref: date) -> dict:
 
     # ---- projects that need attention
     at_risk = []
-    for p in Project.objects.exclude(stage__in=DONE_STAGES).order_by("end_date"):
+    projects = Project.objects.exclude(stage__in=DONE_STAGES).annotate(
+        late_tasks=Count("tasks", filter=Q(tasks__due_date__lt=ref) & ~Q(tasks__status="done")),
+        late_invoice=Exists(Invoice.objects.filter(project=OuterRef("pk"), due_date__lt=ref).exclude(status="paid")),
+    ).order_by("end_date")
+    for p in projects:
         reasons = []
         if p.end_date:
             left = (p.end_date - ref).days
@@ -136,10 +155,9 @@ def build_manager_dashboard(ref: date) -> dict:
                 reasons.append(f"{-left} day(s) past the end date")
             elif left <= 7:
                 reasons.append(f"Due in {left} day(s), still in {p.stage.replace('_', ' ')}")
-        late_tasks = Task.objects.filter(project=p, due_date__lt=ref).exclude(status="done").count()
-        if late_tasks:
-            reasons.append(f"{late_tasks} overdue task(s)")
-        if Invoice.objects.filter(project=p, due_date__lt=ref).exclude(status="paid").exists():
+        if p.late_tasks:
+            reasons.append(f"{p.late_tasks} overdue task(s)")
+        if p.late_invoice:
             reasons.append("An invoice is overdue")
         if reasons:
             at_risk.append({"title": p.title, "reason": ". ".join(reasons), "due": f"Due {p.end_date:%a %d %b}" if p.end_date else "No end date"})
@@ -150,7 +168,7 @@ def build_manager_dashboard(ref: date) -> dict:
         "kpis": [
             {"label": "Team utilisation", "value": f"{utilisation}%", "note": "this week"},
             {"label": "Leave requests", "value": str(pending_leave), "note": "waiting for approval"},
-            {"label": "Open roles", "value": str(open_roles), "note": f"{open_apps.count()} applications"},
+            {"label": "Open roles", "value": str(open_roles), "note": f"{counts['open_apps']} applications"},
             {"label": "At-risk projects", "value": str(len(at_risk)), "note": "need attention", "tone": "alert" if at_risk else None},
         ],
         "days": [f"{d:%a} {d.day}" for d in days],

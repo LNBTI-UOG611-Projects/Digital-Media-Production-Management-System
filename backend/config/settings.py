@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     'apps.notifications',
     'apps.reports',
     'apps.support',
+    'apps.manager',
 ]
 
 MIDDLEWARE = [
@@ -111,6 +112,14 @@ if "test" in sys.argv:
 DATABASES["default"]["CONN_MAX_AGE"] = 0
 if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
     DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
+    # Opening a connection to the hosted database takes seconds, so keep a few open and reuse them
+    # (runserver starts a new thread per request, so CONN_MAX_AGE alone would not reuse anything).
+    # Needs: pip install "psycopg[pool]"
+    try:
+        import psycopg_pool  # noqa: F401
+        DATABASES["default"]["OPTIONS"]["pool"] = {"min_size": 2, "max_size": 6, "timeout": 20}
+    except ImportError:
+        pass
 
 
 # Password validation
