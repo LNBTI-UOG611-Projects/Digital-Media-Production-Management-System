@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from core.models import TimeStampedModel
 
@@ -9,6 +10,15 @@ class Enquiry(TimeStampedModel):
     event_date = models.DateField(null=True, blank=True)
     budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     status = models.CharField(max_length=20, default="new")
+    # creative brief written by the client
+    location = models.CharField(max_length=255, blank=True)
+    brief = models.TextField(blank=True)
+    reference_links = models.TextField(blank=True)  # one link per line
+    # talent preferences (employees only, never freelancers)
+    preferred_talent = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name="preferred_on_enquiries"
+    )
+    preference_note = models.TextField(blank=True)
 
 
 class Package(TimeStampedModel):
