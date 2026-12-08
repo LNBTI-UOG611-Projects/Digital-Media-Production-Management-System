@@ -1,41 +1,60 @@
-// components/shared/DashboardShell.tsx
-import Image from "next/image";
-import Sidebar from "./Sidebar/Sidebar";
-import { getNavigation } from "@/lib/navigation";
+"use client";
+
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { Menu } from "lucide-react";
+import Sidebar from "@/components/shared/Sidebar/Sidebar";
+import UserMenu from "@/components/shared/UserMenu";
+import { getSession } from "@/lib/api";
+import { ROLE_LABEL, navConfig } from "@/lib/nav-config";
 import type { Role } from "@/lib/types/nav";
+
+const noSubscribe = () => () => {};
+
+/** The signed-in user's name from the saved session, or the fallback on the server and when signed out. */
+function useSessionName(fallback: string) {
+  return useSyncExternalStore(noSubscribe, () => getSession()?.name || fallback, () => fallback);
+}
 
 type Props = {
   role: Role;
-  user?: { name: string; roleLabel: string };
   children: React.ReactNode;
 };
 
-export default async function DashboardShell({ role, user, children }: Props) {
-  const items = await getNavigation(role);
+/** The page frame for a signed-in role: sidebar on the left, header with the account menu on top. */
+export default function DashboardShell({ role, children }: Props) {
+  const roleLabel = ROLE_LABEL[role];
+  const userName = useSessionName(roleLabel);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
 
   return (
-    <div className="flex min-h-screen bg-ivory text-charcoal">
+    <div className="min-h-screen bg-ivory text-charcoal md:flex">
       <Sidebar
-        items={items}
-        logo={
-          <Image
-            src="/lova-mark.png"
-            alt="Lova"
-            width={110}
-            height={28}
-            priority
-          />
-        }
-        footer={
-          user && (
-            <div className="text-sm">
-              <p className="font-medium text-ivory">{user.name}</p>
-              <p className="text-xs capitalize text-peach">{user.roleLabel}</p>
-            </div>
-          )
-        }
+        sections={navConfig[role]}
+        home={`/${role}`}
+        roleLabel={roleLabel}
+        mobileOpen={mobileOpen}
+        onMobileClose={closeMobile}
       />
-      <main className="min-w-0 flex-1 p-6 pt-16 md:p-8">{children}</main>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 md:px-8">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={mobileOpen}
+            aria-controls="sidebar"
+            className="rounded-md border border-line p-2 text-charcoal hover:bg-ivory focus:outline-none focus-visible:ring-2 focus-visible:ring-burgundy md:hidden"
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
+          <p className="hidden font-display text-lg text-burgundy md:block">{roleLabel} workspace</p>
+          <UserMenu name={userName} roleLabel={roleLabel} />
+        </header>
+
+        <main className="flex-1 px-4 py-6 md:px-8">{children}</main>
+      </div>
     </div>
   );
 }

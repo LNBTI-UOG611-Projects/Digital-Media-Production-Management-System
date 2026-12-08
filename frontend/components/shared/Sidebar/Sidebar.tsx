@@ -1,121 +1,183 @@
 "use client";
 
-import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Menu, X } from "lucide-react";
-import type { NavItem } from "@/lib/types/nav";
-import { icons, FallbackIcon } from "./icons";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { Menu, X } from "lucide-react";
+import type { NavItem, NavSection } from "@/lib/types/nav";
+import { FallbackIcon, icons } from "./icons";
 
-type Props = {
-  items: NavItem[];
-  logo?: React.ReactNode;
-  footer?: React.ReactNode;
-  className?: string;
-};
+// ---- Collapsed state, remembered on this device -----------------------------
 
-function Item({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
-  const pathname = usePathname();
+const COLLAPSED_KEY = "lova_sidebar_collapsed";
+const listeners = new Set<() => void>();
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function useCollapsed(): [boolean, (value: boolean) => void] {
+  const collapsed = useSyncExternalStore(
+    subscribe,
+    () => window.localStorage.getItem(COLLAPSED_KEY) === "1",
+    () => false,
+  );
+  const setCollapsed = useCallback((value: boolean) => {
+    window.localStorage.setItem(COLLAPSED_KEY, value ? "1" : "0");
+    listeners.forEach((l) => l());
+  }, []);
+  return [collapsed, setCollapsed];
+}
+
+// ---- Pieces -----------------------------------------------------------------
+
+/** logo.jpg is a square with a wide plain background, so it is cropped to the mark and name (or just the mark). */
+function Logo({ home, compact }: { home: string; compact: boolean }) {
+  return (
+    <Link
+      href={home}
+      aria-label="Lova Marketing, go to dashboard"
+      className="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-peach"
+    >
+      {compact ? (
+        <span className="relative block h-11 w-11 overflow-hidden rounded-md">
+          <Image src="/logo.jpg" alt="" fill sizes="44px" priority className="origin-[50%_44.5%] scale-[3.2] object-cover" />
+        </span>
+      ) : (
+        <span className="relative block aspect-[3/2] w-full overflow-hidden rounded-lg shadow-md">
+          <Image src="/logo.jpg" alt="" fill sizes="224px" priority className="scale-125 object-cover" />
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function isActive(pathname: string, item: NavItem, home: string) {
+  if (item.path === home) return pathname === home; // the dashboard is only active on itself
+  return pathname === item.path || pathname.startsWith(item.path + "/");
+}
+
+function NavLink({ item, active, compact, onNavigate }: {
+  item: NavItem; active: boolean; compact: boolean; onNavigate: () => void;
+}) {
   const Icon = icons[item.icon ?? ""] ?? FallbackIcon;
-  const children = item.children ?? [];
-
-  const isRoot = item.path.split("/").length <= 2; // "/owner", "/freelancer"
-  const active = isRoot
-    ? pathname === item.path
-    : pathname === item.path || pathname.startsWith(item.path + "/");
-
-  const [open, setOpen] = useState(children.some((c) => pathname.startsWith(c.path)));
-
-  const base =
-    "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors";
-  const idle = "text-ivory/80 hover:bg-wine hover:text-ivory";
-  const current = "bg-peach font-medium text-charcoal";
-
-  if (children.length === 0) {
-    return (
-      <li>
-        <Link
-          href={item.path}
-          title={collapsed ? item.label : undefined}
-          className={`${base} ${active ? current : idle}`}
-        >
-          <Icon size={18} className="shrink-0" />
-          {!collapsed && <span>{item.label}</span>}
-        </Link>
-      </li>
-    );
-  }
-
   return (
     <li>
-      <button onClick={() => setOpen((o) => !o)} className={`${base} ${idle}`}>
-        <Icon size={18} className="shrink-0" />
-        {!collapsed && (
-          <>
-            <span>{item.label}</span>
-            <ChevronRight
-              size={16}
-              className={`ml-auto transition-transform ${open ? "rotate-90" : ""}`}
-            />
-          </>
-        )}
-      </button>
-      {open && !collapsed && (
-        <ul className="ml-4 mt-1 space-y-1 border-l border-wine pl-2">
-          {children.map((c) => (
-            <Item key={c.id} item={c} collapsed={false} />
-          ))}
-        </ul>
-      )}
+      <Link
+        href={item.path}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        aria-label={compact ? item.label : undefined}
+        title={compact ? item.label : undefined}
+        className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-peach ${
+          compact ? "justify-center" : ""
+        } ${active ? "bg-peach font-semibold text-charcoal" : "text-ivory/85 hover:bg-wine hover:text-ivory"}`}
+      >
+        <Icon size={18} className="shrink-0" aria-hidden="true" />
+        {!compact && <span className="truncate">{item.label}</span>}
+      </Link>
     </li>
   );
 }
 
-export default function Sidebar({ items, logo, footer, className = "" }: Props) {
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+// ---- Sidebar ----------------------------------------------------------------
+
+type Props = {
+  sections: NavSection[];
+  /** The role's dashboard path, e.g. "/owner". */
+  home: string;
+  roleLabel: string;
+  /** Mobile drawer state, owned by the page shell (its header has the menu button). */
+  mobileOpen: boolean;
+  onMobileClose: () => void;
+};
+
+export default function Sidebar({ sections, home, roleLabel, mobileOpen, onMobileClose }: Props) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useCollapsed();
+  const compact = collapsed && !mobileOpen; // the mobile drawer always shows labels
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onMobileClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen, onMobileClose]);
 
   return (
     <>
-      <button
-        onClick={() => setMobileOpen(true)}
-        className="fixed left-3 top-3 z-40 rounded-md bg-burgundy p-2 text-ivory md:hidden"
-        aria-label="Open menu"
-      >
-        <Menu size={20} />
-      </button>
-
       {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-charcoal/50 md:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
+        <div className="fixed inset-0 z-40 bg-charcoal/50 md:hidden" onClick={onMobileClose} aria-hidden="true" />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-burgundy text-ivory transition-all duration-200
+        id="sidebar"
+        aria-label={`${roleLabel} sidebar`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col bg-burgundy text-ivory transition-[width,transform] duration-200
           md:sticky md:top-0 md:h-screen md:translate-x-0
           ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
-          ${collapsed ? "md:w-16" : "w-64"} ${className}`}
+          ${compact ? "md:w-[4.75rem]" : "md:w-64"}`}
       >
-        <div className="flex items-center justify-between p-4">
-          {!collapsed && logo}
+        <div className={`relative pt-4 ${compact ? "px-3" : "px-4"}`}>
+          <div className={compact ? "flex justify-center" : ""}>
+            <Logo home={home} compact={compact} />
+          </div>
           <button
-            onClick={() => (mobileOpen ? setMobileOpen(false) : setCollapsed((c) => !c))}
-            className="rounded p-1 hover:bg-wine"
-            aria-label="Toggle sidebar"
+            type="button"
+            onClick={onMobileClose}
+            aria-label="Close menu"
+            className="absolute right-2 top-2 rounded-md bg-charcoal/40 p-1.5 hover:bg-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-peach md:hidden"
           >
-            {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+            <X size={18} aria-hidden="true" />
           </button>
+
+          <div className={`mt-3 flex items-center gap-2 border-b border-wine pb-3 ${compact ? "justify-center" : ""}`}>
+            <button
+              type="button"
+              onClick={() => setCollapsed(!collapsed)}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+              aria-controls="sidebar-nav"
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-md text-ivory hover:bg-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-peach md:flex"
+            >
+              <Menu size={20} aria-hidden="true" />
+            </button>
+            {!compact && (
+              <p className="truncate text-xs font-semibold uppercase tracking-[0.2em] text-peach">{roleLabel} workspace</p>
+            )}
+          </div>
         </div>
 
-        <ul className="flex-1 space-y-1 overflow-y-auto px-2">
-          {items.map((item) => (
-            <Item key={item.id} item={item} collapsed={collapsed} />
+        <nav id="sidebar-nav" aria-label={`${roleLabel} navigation`} className="flex-1 overflow-y-auto px-3 py-4">
+          {sections.map((section, i) => (
+            <div key={section.title} className={i > 0 ? "mt-4" : ""}>
+              {compact ? (
+                i > 0 && <hr className="mx-2 mb-4 border-wine" />
+              ) : (
+                <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-ivory/60">{section.title}</p>
+              )}
+              <ul className="space-y-0.5" aria-label={compact ? section.title : undefined}>
+                {section.items.map((item) => (
+                  <NavLink
+                    key={item.id}
+                    item={item}
+                    active={isActive(pathname, item, home)}
+                    compact={compact}
+                    onNavigate={onMobileClose}
+                  />
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </nav>
 
-        {footer && !collapsed && <div className="border-t border-wine p-4">{footer}</div>}
       </aside>
     </>
   );

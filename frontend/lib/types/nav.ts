@@ -1,10 +1,16 @@
-// Teammates add their role here, e.g. | "customer"
+// Teammates add their role here, e.g. | "manager"
 export type Role = "owner" | "freelancer";
 
 export type NavItem = {
-  id: string | number;
+  id: string;
   label: string;
   path: string;
+  /** A key of the icons map in components/shared/Sidebar/icons.ts */
   icon?: string;
-  children?: NavItem[];
+};
+
+/** A titled group of links in the sidebar. */
+export type NavSection = {
+  title: string;
+  items: NavItem[];
 };

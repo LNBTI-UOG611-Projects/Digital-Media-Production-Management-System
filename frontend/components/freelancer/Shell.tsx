@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
+import LogoutButton from "@/components/shared/LogoutButton";
 import { getSession } from "@/lib/api";
 
 const noSubscribe = () => () => {};
@@ -89,11 +90,12 @@ export default function Shell({ nav, roleLabel, userName: fallbackName = roleLab
           </button>
           <p className="hidden font-display text-lg text-burgundy md:block">{roleLabel} workspace</p>
           <div className="flex items-center gap-3">
-            <span className="text-sm text-muted">Signed in as</span>
+            <span className="hidden text-sm text-muted sm:inline">Signed in as</span>
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-burgundy font-semibold text-ivory" aria-hidden="true">
               {userName.charAt(0)}
             </span>
             <span className="text-sm font-semibold">{userName}</span>
+            <LogoutButton className="ml-2" />
           </div>
         </header>
 
