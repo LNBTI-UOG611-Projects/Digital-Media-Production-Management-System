@@ -30,6 +30,7 @@ urlpatterns = [
     path("api/health/", health),
     path("api/auth/", include("apps.accounts.urls")),
     path("api/notifications/", include("apps.notifications.urls")),
+    path("api/", include("apps.employees.urls")),  # employee portal (Member 1)
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema")),
 ]
