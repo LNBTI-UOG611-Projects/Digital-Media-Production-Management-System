@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from core.models import TimeStampedModel
 
@@ -25,6 +26,15 @@ class Enquiry(TimeStampedModel):
     reviewed_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL,
                                     related_name="reviewed_enquiries")
     reviewed_at = models.DateTimeField(null=True, blank=True)
+    # creative brief written by the client
+    location = models.CharField(max_length=255, blank=True, default="", db_default="")
+    brief = models.TextField(blank=True, default="", db_default="")
+    reference_links = models.TextField(blank=True, default="", db_default="")  # one link per line
+    # talent preferences (employees only, never freelancers)
+    preferred_talent = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name="preferred_on_enquiries"
+    )
+    preference_note = models.TextField(blank=True, default="", db_default="")
 
     class Meta:
         verbose_name_plural = "enquiries"

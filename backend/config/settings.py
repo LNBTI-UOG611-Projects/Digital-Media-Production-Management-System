@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     'apps.reports',
     'apps.support',
     'apps.manager',
+    'apps.public',
 ]
 
 MIDDLEWARE = [
