@@ -9,11 +9,11 @@ class EmployeeProfile(TimeStampedModel):
     job_title = models.CharField(max_length=255)
     day_rate = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     # shown to clients on the talent pages
-    bio = models.TextField(blank=True)
-    languages = models.CharField(max_length=255, blank=True)  # comma separated, e.g. "Sinhala,English"
-    show_in_talent = models.BooleanField(default=True)
+    bio = models.TextField(blank=True, default="", db_default="")
+    languages = models.CharField(max_length=255, blank=True, default="", db_default="")  # comma separated, e.g. "Sinhala,English"
+    show_in_talent = models.BooleanField(default=True, db_default=True)
     # leave balance = annual_leave_days - approved annual leave days this year
-    annual_leave_days = models.PositiveSmallIntegerField(default=14)
+    annual_leave_days = models.PositiveSmallIntegerField(default=14, db_default=14)
 
 
 class LeaveRequest(TimeStampedModel):
@@ -24,10 +24,10 @@ class LeaveRequest(TimeStampedModel):
         UNPAID = "unpaid"
 
     employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, related_name="leave_requests")
-    leave_type = models.CharField(max_length=20, choices=Type.choices, default=Type.ANNUAL)
+    leave_type = models.CharField(max_length=20, choices=Type.choices, default=Type.ANNUAL, db_default=Type.ANNUAL)
     from_date = models.DateField()
     to_date = models.DateField()
-    reason = models.TextField(blank=True)
+    reason = models.TextField(blank=True, default="", db_default="")
     status = models.CharField(max_length=20, default="pending")  # pending, approved, rejected
 
     @property

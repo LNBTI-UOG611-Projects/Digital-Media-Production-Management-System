@@ -11,14 +11,14 @@ class Enquiry(TimeStampedModel):
     budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     status = models.CharField(max_length=20, default="new")
     # creative brief written by the client
-    location = models.CharField(max_length=255, blank=True)
-    brief = models.TextField(blank=True)
-    reference_links = models.TextField(blank=True)  # one link per line
+    location = models.CharField(max_length=255, blank=True, default="", db_default="")
+    brief = models.TextField(blank=True, default="", db_default="")
+    reference_links = models.TextField(blank=True, default="", db_default="")  # one link per line
     # talent preferences (employees only, never freelancers)
     preferred_talent = models.ManyToManyField(
         settings.AUTH_USER_MODEL, blank=True, related_name="preferred_on_enquiries"
     )
-    preference_note = models.TextField(blank=True)
+    preference_note = models.TextField(blank=True, default="", db_default="")
 
 
 class Package(TimeStampedModel):
