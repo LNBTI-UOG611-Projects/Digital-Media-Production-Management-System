@@ -1,5 +1,4 @@
 import Shell, { type NavItem } from "@/components/freelancer/Shell";
-import { freelancerUser } from "@/lib/mock/freelancer";
 
 const nav: NavItem[] = [
   { label: "Home", href: "/freelancer" },
@@ -13,7 +12,7 @@ const nav: NavItem[] = [
 
 export default function FreelancerLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Shell nav={nav} roleLabel={freelancerUser.role} userName={freelancerUser.name}>
+    <Shell nav={nav} roleLabel="Freelancer">
       {children}
     </Shell>
   );

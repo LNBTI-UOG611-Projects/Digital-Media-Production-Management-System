@@ -1,5 +1,4 @@
 import Shell, { type NavItem } from "@/components/owner/Shell";
-import { ownerUser } from "@/lib/mock/owner";
 
 const nav: NavItem[] = [
   { label: "Dashboard", href: "/owner" },
@@ -16,7 +15,7 @@ const nav: NavItem[] = [
 
 export default function OwnerLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Shell nav={nav} roleLabel={ownerUser.role} userName={ownerUser.name}>
+    <Shell nav={nav} roleLabel="Owner">
       {children}
     </Shell>
   );

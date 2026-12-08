@@ -1,6 +1,13 @@
-import type { FreelancerProfile } from "@/lib/mock/freelancer";
+import type { FreelancerProfile, FreelancerTier } from "@/lib/types/dashboard";
 
-const TIER_LABEL = { bronze: "Bronze tier", silver: "Silver tier", gold: "Gold tier" } as const;
+export const TIER_LABEL: Record<FreelancerTier, string> = {
+  applicant: "Applicant",
+  probation: "Probation",
+  approved: "Approved freelancer",
+  preferred: "Preferred freelancer",
+  suspended: "Suspended",
+  blacklisted: "Blacklisted",
+};
 
 export default function ProfileBadges({ profile }: { profile: FreelancerProfile }) {
   return (

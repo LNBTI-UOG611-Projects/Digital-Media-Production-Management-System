@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { getSession } from "@/lib/api";
+
+const noSubscribe = () => () => {};
+
+/** The signed-in user's name from the saved session, or the fallback on the server and when signed out. */
+function useSessionName(fallback: string) {
+  return useSyncExternalStore(noSubscribe, () => getSession()?.name || fallback, () => fallback);
+}
 
 export interface NavItem {
   label: string;
@@ -12,11 +20,13 @@ export interface NavItem {
 interface ShellProps {
   nav: NavItem[];
   roleLabel: string;
-  userName: string;
+  /** Shown until the saved session is read. */
+  userName?: string;
   children: React.ReactNode;
 }
 
-export default function Shell({ nav, roleLabel, userName, children }: ShellProps) {
+export default function Shell({ nav, roleLabel, userName: fallbackName = roleLabel, children }: ShellProps) {
+  const userName = useSessionName(fallbackName);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
