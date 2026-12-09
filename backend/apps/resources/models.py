@@ -5,6 +5,7 @@ from django.db import models
 from core.models import TimeStampedModel
 
 UNAVAILABLE = ("maintenance", "damaged", "retired")
+OPEN_MAINTENANCE = ("scheduled", "in_progress")
 
 
 class EquipmentKit(TimeStampedModel):
@@ -16,11 +17,14 @@ class EquipmentKit(TimeStampedModel):
 
 class Equipment(TimeStampedModel):
     kit = models.ForeignKey(EquipmentKit, null=True, blank=True, on_delete=models.SET_NULL, related_name="items")
+    name = models.CharField(max_length=255, blank=True)  # e.g. "Sony FX6"; blank shows category + serial
     serial_no = models.CharField(max_length=100, unique=True)
     qr_code = models.CharField(max_length=100, blank=True)
     category = models.CharField(max_length=100)  # camera, lens, lighting, audio, drone, accessory
     status = models.CharField(max_length=20, default="available")
     daily_rate = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    purchase_date = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
 
     def __str__(self):
         return f"{self.category} {self.serial_no}"
@@ -31,7 +35,7 @@ class EquipmentBooking(TimeStampedModel):
     project = models.ForeignKey("projects.Project", on_delete=models.CASCADE, related_name="equipment_bookings")
     from_time = models.DateTimeField()
     to_time = models.DateTimeField()
-    status = models.CharField(max_length=20, default="reserved")  # reserved, checked_out, returned
+    status = models.CharField(max_length=20, default="reserved")  # reserved, checked_out, returned, cancelled
 
     def clean(self):
         from apps.accounts.models import Certification
@@ -63,18 +67,22 @@ class CheckoutLog(TimeStampedModel):
     out_at = models.DateTimeField()
     in_at = models.DateTimeField(null=True, blank=True)
     condition_in = models.TextField(blank=True)
+    damaged = models.BooleanField(default=False)  # flagged as damaged when checked in
 
 
 class MaintenanceLog(TimeStampedModel):
     equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE, related_name="maintenance_logs")
-    service_date = models.DateField()
+    service_date = models.DateField()  # when the work is due to start (or started)
     notes = models.TextField(blank=True)
+    status = models.CharField(max_length=20, default="scheduled")  # scheduled, in_progress, completed
+    completed_on = models.DateField(null=True, blank=True)
 
 
 class Studio(TimeStampedModel):
     name = models.CharField(max_length=255)
     type = models.CharField(max_length=50)  # voice, photo
     hourly_rate = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    is_active = models.BooleanField(default=True)  # inactive studios cannot be booked
 
     def __str__(self):
         return self.name
@@ -86,11 +94,17 @@ class StudioBooking(TimeStampedModel):
     from_time = models.DateTimeField()
     to_time = models.DateTimeField()
     buffer_mins = models.PositiveIntegerField(default=30)
+    status = models.CharField(max_length=20, default="booked")  # booked, cancelled
 
     def clean(self):
+        if self.status == "cancelled":
+            return
         if self.from_time >= self.to_time:
             raise ValidationError({"to_time": "The end must be after the start."})
+        if not self.studio.is_active:
+            raise ValidationError({"studio": "This studio is not in use and cannot be booked."})
         gap = timedelta(minutes=self.buffer_mins)
-        clash = StudioBooking.objects.filter(studio=self.studio, from_time__lt=self.to_time + gap, to_time__gt=self.from_time - gap).exclude(pk=self.pk)
+        clash = (StudioBooking.objects.filter(studio=self.studio, from_time__lt=self.to_time + gap, to_time__gt=self.from_time - gap)
+                 .exclude(status="cancelled").exclude(pk=self.pk))
         if clash.exists():
             raise ValidationError({"from_time": "The studio is booked at this time (including setup and teardown time)."})

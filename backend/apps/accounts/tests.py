@@ -57,6 +57,49 @@ class LoginTests(TestCase):
         self.assertEqual(r.data["role"], "manager")  # cannot promote yourself
 
 
+class ProfileAndPasswordTests(TestCase):
+    def setUp(self):
+        self.user = make("dilani", "manager", first_name="Dilani", last_name="Fernando")
+        self.api = APIClient()
+        self.api.force_authenticate(self.user)
+
+    def change(self, current, new):
+        return self.api.post("/api/auth/change-password/", {"current_password": current, "new_password": new}, format="json")
+
+    def test_me_patch_name_and_phone_are_trimmed_and_checked(self):
+        r = self.api.patch("/api/auth/me/", {"first_name": "  Dil ", "last_name": " F ", "phone": "+94 77 123 4567"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((r.data["first_name"], r.data["last_name"], r.data["phone"]), ("Dil", "F", "+94 77 123 4567"))
+        self.assertIn("first_name", self.api.patch("/api/auth/me/", {"first_name": "   "}, format="json").data)
+        self.assertIn("phone", self.api.patch("/api/auth/me/", {"phone": "call me"}, format="json").data)
+
+    def test_change_password(self):
+        r = self.change("Lova@1234", "Brighter-Sunset-42")
+        self.assertEqual(r.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Brighter-Sunset-42"))
+        self.assertEqual(APIClient().post("/api/auth/token/", {"username": "dilani", "password": "Brighter-Sunset-42"}, format="json").status_code, 200)
+
+    def test_wrong_current_password_is_refused(self):
+        r = self.change("wrong", "Brighter-Sunset-42")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("current_password", r.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Lova@1234"))
+
+    def test_weak_or_unchanged_new_password_is_refused(self):
+        for new in ("123", "password", "Lova@1234"):
+            with self.subTest(new=new):
+                r = self.change("Lova@1234", new)
+                self.assertEqual(r.status_code, 400)
+                self.assertIn("new_password", r.data)
+
+    def test_needs_sign_in_and_both_fields(self):
+        self.assertEqual(APIClient().post("/api/auth/change-password/", {}, format="json").status_code, 401)
+        r = self.api.post("/api/auth/change-password/", {}, format="json")
+        self.assertEqual(set(r.data), {"current_password", "new_password"})
+
+
 class RegisterTests(TestCase):
     def setUp(self):
         self.api = APIClient()

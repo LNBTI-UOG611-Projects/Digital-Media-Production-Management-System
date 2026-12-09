@@ -16,6 +16,7 @@ class FreelancerProfile(TimeStampedModel):
     tier = models.CharField(max_length=20, choices=Tier.choices, default=Tier.APPLICANT)
     day_rate = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     location = models.CharField(max_length=255, blank=True)
+    notes = models.TextField(blank=True)  # manager's notes about this freelancer
 
 
 class PortfolioItem(TimeStampedModel):
@@ -36,7 +37,9 @@ class OpenRole(TimeStampedModel):
     project_role = models.OneToOneField("projects.ProjectRole", on_delete=models.CASCADE, related_name="open_role")
     rate_min = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     rate_max = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
-    status = models.CharField(max_length=20, default="open")
+    status = models.CharField(max_length=20, default="open")  # open, closed, filled, cancelled
+    deadline = models.DateTimeField(null=True, blank=True)  # applications close at this time
+    requirements = models.TextField(blank=True)
 
 
 class JobApplication(TimeStampedModel):

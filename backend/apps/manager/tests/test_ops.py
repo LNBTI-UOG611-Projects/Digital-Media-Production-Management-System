@@ -96,9 +96,11 @@ class EquipmentTests(ManagerCase):
 
     def test_maintenance_log(self):
         self.cam.status = "maintenance"; self.cam.save()
-        r = self.post(f"equipment/{self.cam.id}/maintenance/", {"service_date": "2026-12-01", "notes": "Cleaned sensor", "mark_available": True})
-        self.assertEqual(r.data["status"], "available")
-        self.assertEqual(self.cam.maintenance_logs.count(), 1)
+        r = self.post("maintenance/", {"equipment": self.cam.id, "service_date": "2026-12-01", "status": "in_progress", "notes": "Cleaned sensor"})
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(self.post(f"maintenance/{r.data['id']}/complete/", {"completed_on": "2026-12-01"}).data["status"], "completed")
+        self.cam.refresh_from_db()
+        self.assertEqual((self.cam.status, self.cam.maintenance_logs.count()), ("available", 1))
 
     def test_studio_bookings_include_the_buffer(self):
         s = Studio.objects.create(name="Booth A", type="voice", hourly_rate=3500)

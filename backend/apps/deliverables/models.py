@@ -8,6 +8,8 @@ class Deliverable(TimeStampedModel):
     name = models.CharField(max_length=255)
     type = models.CharField(max_length=50)
     status = models.CharField(max_length=20, default="draft")
+    due_date = models.DateField(null=True, blank=True)
+    editor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="edited_deliverables")
 
 
 class DeliverableVersion(TimeStampedModel):

@@ -15,6 +15,7 @@ class Client(TimeStampedModel):
     company_name = models.CharField(max_length=255, blank=True)  # only used for companies
     address = models.TextField(blank=True)
     loyalty_tier = models.CharField(max_length=20, default="bronze")
+    status = models.CharField(max_length=20, default="active")  # active, archived
 
     @property
     def display_name(self):

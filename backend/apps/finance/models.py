@@ -11,12 +11,24 @@ class Invoice(TimeStampedModel):
     status = models.CharField(max_length=30, default="unpaid")
 
 
+class InvoiceItem(TimeStampedModel):
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="items")
+    description = models.CharField(max_length=255)
+    quantity = models.DecimalField(max_digits=8, decimal_places=2, default=1)
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)  # quantity x unit_price
+
+
 class Payment(TimeStampedModel):
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="payments")
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     method = models.CharField(max_length=30)
     slip_link = models.TextField(null=True, blank=True)
     verified = models.BooleanField(default=False)
+    paid_on = models.DateField(null=True, blank=True)
+    reference = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=20, default="recorded")  # recorded, void
+    void_reason = models.TextField(blank=True)
 
 
 class Refund(TimeStampedModel):

@@ -11,11 +11,12 @@ from apps.finance.models import Invoice
 from apps.freelancers.models import FreelancerProfile, JobApplication, OpenRole
 from apps.projects.models import Project
 from apps.resources.models import EquipmentBooking
+from apps.manager.services.rules import ACTIVE as ACTIVE_ASSIGNMENT
+from apps.manager.services.rules import LOCKED_STAGES as DONE_STAGES  # delivered or later: no longer "in progress"
+from apps.manager.services.rules import QC_PENDING, overdue_equipment
 from core.db import count_many
 
-ACTIVE_ASSIGNMENT = ~Q(status__in=("cancelled", "declined"))
 EDIT_WORDS = ("edit", "colour", "color", "sound", "mix")
-DONE_STAGES = ("delivered", "paid", "closed")
 OPEN_APPLICATION = ("submitted", "shortlisted")
 
 
@@ -112,9 +113,9 @@ def build_manager_dashboard(ref: date) -> dict:
     counts = count_many(
         pending_leave=LeaveRequest.objects.filter(status="pending"),
         new_requests=JobApplication.objects.filter(status="submitted", open_role__status="open"),
-        to_check=DeliverableVersion.objects.filter(visibility="internal"),
+        to_check=DeliverableVersion.objects.filter(**QC_PENDING),
         to_vet=FreelancerProfile.objects.filter(tier="applicant"),
-        overdue_gear=EquipmentBooking.objects.filter(status="checked_out", to_time__lt=timezone.now()),
+        overdue_gear=EquipmentBooking.objects.filter(overdue_equipment()),
         open_roles=OpenRole.objects.filter(status="open"),
         open_apps=open_apps,
     )
@@ -145,7 +146,7 @@ def build_manager_dashboard(ref: date) -> dict:
     at_risk = []
     projects = Project.objects.exclude(stage__in=DONE_STAGES).annotate(
         late_tasks=Count("tasks", filter=Q(tasks__due_date__lt=ref) & ~Q(tasks__status="done")),
-        late_invoice=Exists(Invoice.objects.filter(project=OuterRef("pk"), due_date__lt=ref).exclude(status="paid")),
+        late_invoice=Exists(Invoice.objects.filter(project=OuterRef("pk"), due_date__lt=ref).exclude(status__in=("paid", "cancelled"))),
     ).order_by("end_date")
     for p in projects:
         reasons = []

@@ -51,8 +51,8 @@ export default function ManagerDashboard() {
             <button type="button" className={outlineBtn} onClick={() => setWeekOffset(0)} disabled={weekOffset === 0}>This week</button>
             <button type="button" className={outlineBtn} onClick={() => setWeekOffset((w) => w + 1)} aria-label="Next week">→</button>
           </div>
-          <Link href="/manager/job-board/new" className={outlineBtn}>Post open role</Link>
-          <Link href="/manager/schedule/assign" className={primaryBtn}>Assign crew</Link>
+          <Link href="/manager/job-board?post=1" className={outlineBtn}>Post open role</Link>
+          <Link href="/manager/projects" className={primaryBtn}>Assign crew</Link>
         </div>
       </div>
 
