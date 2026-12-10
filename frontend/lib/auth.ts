@@ -86,3 +86,17 @@ export function saveSession(session: Session, remember: boolean) {
   const store = remember ? window.localStorage : window.sessionStorage;
   store.setItem("lova_session", JSON.stringify(session));
 }
+export function getSession(): Session | null {
+  const raw = window.localStorage.getItem("lova_session") ?? window.sessionStorage.getItem("lova_session");
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as Session;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSession() {
+  window.localStorage.removeItem("lova_session");
+  window.sessionStorage.removeItem("lova_session");
+}
