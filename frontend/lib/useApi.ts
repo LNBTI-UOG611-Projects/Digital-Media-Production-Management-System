@@ -38,5 +38,10 @@ export function useApi<T>(path: string) {
     setAttempt((n) => n + 1);
   }, []);
 
-  return { state, retry };
+  /** Change the loaded data in place, e.g. after a save, without fetching again. */
+  const setData = useCallback((update: (data: T) => T) => {
+    setState((s) => (s.status === "ready" ? { status: "ready", data: update(s.data) } : s));
+  }, []);
+
+  return { state, retry, setData };
 }

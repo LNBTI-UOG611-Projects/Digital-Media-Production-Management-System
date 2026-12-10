@@ -6,12 +6,15 @@ import type { Session } from "@/lib/auth";
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
 const KEY = "lova_session";
 
-/** Thrown for any failed request. status is 0 when the server could not be reached. */
+/** Thrown for any failed request. status is 0 when the server could not be reached.
+ *  fields holds the server's message for each rejected field (on a 400), e.g. { name: "Enter a name." } */
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  fields: Record<string, string>;
+  constructor(status: number, message: string, fields: Record<string, string> = {}) {
     super(message);
     this.status = status;
+    this.fields = fields;
   }
 }
 
@@ -58,12 +61,37 @@ const MESSAGES: Record<number, string> = {
   404: "We could not find what you were looking for.",
 };
 
-export async function apiGet<T>(path: string): Promise<T> {
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+
+/** Turn an error body into a message and per-field messages. DRF sends {detail} or {field: [messages]}. */
+async function readError(res: Response): Promise<ApiError> {
+  const body: Record<string, unknown> = await res.json().catch(() => ({}));
+  const fields: Record<string, string> = {};
+  for (const [key, val] of Object.entries(body)) {
+    if (key !== "detail") fields[key] = Array.isArray(val) ? String(val[0]) : String(val);
+  }
+  const detail = typeof body.detail === "string" ? body.detail : undefined;
+  const message =
+    detail ??
+    (res.status === 400 ? fields.non_field_errors ?? "Please fix the highlighted fields." : undefined) ??
+    MESSAGES[res.status] ??
+    "Something went wrong. Please try again.";
+  return new ApiError(res.status, message, fields);
+}
+
+async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const session = getSession();
   if (!session) throw new ApiError(401, MESSAGES[401]);
 
   const send = (token: string) =>
-    fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {
+    fetch(`${API_URL}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }).catch(() => {
       throw new ApiError(0, "Cannot reach the server. Please try again later.");
     });
 
@@ -72,6 +100,11 @@ export async function apiGet<T>(path: string): Promise<T> {
     const access = await refreshAccess(session);
     if (access) res = await send(access);
   }
-  if (!res.ok) throw new ApiError(res.status, MESSAGES[res.status] ?? "Something went wrong. Please try again.");
-  return (await res.json()) as T;
+  if (!res.ok) throw await readError(res);
+  return (res.status === 204 ? undefined : await res.json()) as T;
 }
+
+export const apiGet = <T>(path: string) => request<T>("GET", path);
+export const apiPost = <T>(path: string, body: unknown) => request<T>("POST", path, body);
+export const apiPatch = <T>(path: string, body: unknown) => request<T>("PATCH", path, body);
+export const apiDelete = (path: string) => request<void>("DELETE", path);

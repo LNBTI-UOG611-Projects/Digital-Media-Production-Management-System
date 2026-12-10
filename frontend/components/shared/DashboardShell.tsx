@@ -28,17 +28,19 @@ export default function DashboardShell({ role, children }: Props) {
   const closeMobile = useCallback(() => setMobileOpen(false), []);
 
   return (
-    <div className="min-h-screen bg-ivory text-charcoal md:flex">
-      <Sidebar
-        sections={navConfig[role]}
-        home={`/${role}`}
-        roleLabel={roleLabel}
-        mobileOpen={mobileOpen}
-        onMobileClose={closeMobile}
-      />
+    <div className="min-h-screen bg-ivory text-charcoal md:flex print:bg-white">
+      <div className="contents print:hidden">
+        <Sidebar
+          sections={navConfig[role]}
+          home={`/${role}`}
+          roleLabel={roleLabel}
+          mobileOpen={mobileOpen}
+          onMobileClose={closeMobile}
+        />
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 md:px-8">
+        <header className="print:hidden sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-3 md:px-8">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -53,7 +55,7 @@ export default function DashboardShell({ role, children }: Props) {
           <UserMenu name={userName} roleLabel={roleLabel} />
         </header>
 
-        <main className="flex-1 px-4 py-6 md:px-8">{children}</main>
+        <main className="flex-1 px-4 py-6 md:px-8 print:p-0">{children}</main>
       </div>
     </div>
   );

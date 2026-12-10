@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useSyncExternalStore } from "react";
 import { Menu, X } from "lucide-react";
 import type { NavItem, NavSection } from "@/lib/types/nav";
 import { FallbackIcon, icons } from "./icons";
@@ -98,10 +98,40 @@ type Props = {
   onMobileClose: () => void;
 };
 
+type NavProps = { sections: NavSection[]; home: string; compact: boolean; onNavigate: () => void };
+
+function NavSections({ sections, home, compact, onNavigate, pathname }: NavProps & { pathname: string }) {
+  return sections.map((section, i) => (
+    <div key={section.title} className={i > 0 ? "mt-4" : ""}>
+      {compact ? (
+        i > 0 && <hr className="mx-2 mb-4 border-wine" />
+      ) : (
+        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-ivory/60">{section.title}</p>
+      )}
+      <ul className="space-y-0.5" aria-label={compact ? section.title : undefined}>
+        {section.items.map((item) => (
+          <NavLink
+            key={item.id}
+            item={item}
+            active={isActive(pathname, item, home)}
+            compact={compact}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </ul>
+    </div>
+  ));
+}
+
+/** Reads the URL, so it sits inside <Suspense> (needed on pages with a dynamic segment, e.g. /owner/quotations/[id]). */
+function CurrentNavSections(props: NavProps) {
+  return <NavSections {...props} pathname={usePathname()} />;
+}
+
 export default function Sidebar({ sections, home, roleLabel, mobileOpen, onMobileClose }: Props) {
-  const pathname = usePathname();
   const [collapsed, setCollapsed] = useCollapsed();
   const compact = collapsed && !mobileOpen; // the mobile drawer always shows labels
+  const navProps: NavProps = { sections, home, compact, onNavigate: onMobileClose };
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -156,26 +186,10 @@ export default function Sidebar({ sections, home, roleLabel, mobileOpen, onMobil
         </div>
 
         <nav id="sidebar-nav" aria-label={`${roleLabel} navigation`} className="flex-1 overflow-y-auto px-3 py-4">
-          {sections.map((section, i) => (
-            <div key={section.title} className={i > 0 ? "mt-4" : ""}>
-              {compact ? (
-                i > 0 && <hr className="mx-2 mb-4 border-wine" />
-              ) : (
-                <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-ivory/60">{section.title}</p>
-              )}
-              <ul className="space-y-0.5" aria-label={compact ? section.title : undefined}>
-                {section.items.map((item) => (
-                  <NavLink
-                    key={item.id}
-                    item={item}
-                    active={isActive(pathname, item, home)}
-                    compact={compact}
-                    onNavigate={onMobileClose}
-                  />
-                ))}
-              </ul>
-            </div>
-          ))}
+          {/* The links render at once; the current page is highlighted as soon as the URL is known. */}
+          <Suspense fallback={<NavSections {...navProps} pathname="" />}>
+            <CurrentNavSections {...navProps} />
+          </Suspense>
         </nav>
 
       </aside>
