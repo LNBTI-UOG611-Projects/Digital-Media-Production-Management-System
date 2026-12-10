@@ -141,17 +141,4 @@ export const submitExpenseClaim = (body: {
 
 export const getRatingSummary = () => api<RatingSummary>("/ratings/me/summary/");
 
-// ---- Notifications (shared by every role) -------------------------------------
-
-export type Notification = { id: number; kind: string; title: string; message: string; link: string; is_read: boolean; created_at: string };
-
-export const getNotifications = () => api<{ count: number; results: Notification[] }>("/notifications/?page_size=10");
-export const getUnreadCount = () => api<{ unread: number }>("/notifications/unread-count/");
-export const markAllRead = () => api<{ updated: number }>("/notifications/read-all/", { method: "POST" });
-
-/** Today's date in the browser's time zone, as YYYY-MM-DD. */
-export function todayISO(offsetDays = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+export { todayISO } from "./dates";

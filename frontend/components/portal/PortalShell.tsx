@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ROLE_HOME, clearSession, getSession, type Role, type Session } from "@/lib/auth";
-import { getNotifications, markAllRead } from "@/lib/employee";
+import { getNotifications, markAllRead } from "@/lib/notifications";
 import { fmtDate } from "./ui";
 
 export type NavItem = { href: string; label: string; icon: ReactNode };

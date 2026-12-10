@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button, Card, DemoBanner, Field, inputClass, lkr } from "@/components/portal/ui";
-import { addons, packages, services } from "@/lib/mock/client";
+import { Button, Card, Field, inputClass, lkr } from "@/components/portal/ui";
+import { Loaded, useApi } from "@/components/portal/useApi";
+import { getAddOns, getPackages, type AddOn, type Package } from "@/lib/public";
+
+const services = ["Photography", "Videography", "Voice-over", "Presenting", "TV commercial", "Radio advert", "Event coverage"];
 
 const KINDS = [
   { value: "quotation", title: "Request a quotation", text: "Get a detailed price before you commit." },
@@ -18,6 +21,24 @@ const STEPS = ["What you need", "Creative brief", "Review and send"];
 type Errors = Partial<Record<string, string>>;
 
 export default function RequestForm() {
+  const catalogue = useApi(async () => {
+    const [packages, addons] = await Promise.all([getPackages(), getAddOns()]);
+    return { packages, addons };
+  });
+  return (
+    <Loaded state={catalogue}>
+      {({ packages, addons }) =>
+        packages.length === 0 ? (
+          <Card>No packages are available yet. Please check back soon.</Card>
+        ) : (
+          <Form packages={packages} addons={addons} />
+        )
+      }
+    </Loaded>
+  );
+}
+
+function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
   const params = useSearchParams();
   const fromLink = packages.find((p) => p.id === Number(params.get("package")));
 
@@ -27,7 +48,7 @@ export default function RequestForm() {
   const [kind, setKind] = useState<Kind>("quotation");
   const [form, setForm] = useState({
     service: services[0],
-    packageId: fromLink?.id ?? packages[1].id,
+    packageId: fromLink?.id ?? packages[Math.min(1, packages.length - 1)].id,
     addons: [] as number[],
     title: "",
     objective: "",
@@ -46,7 +67,7 @@ export default function RequestForm() {
 
   const pkg = packages.find((p) => p.id === Number(form.packageId))!;
   const chosenAddons = addons.filter((a) => form.addons.includes(a.id));
-  const estimate = pkg.base_price + chosenAddons.reduce((s, a) => s + a.price, 0);
+  const estimate = Number(pkg.base_price) + chosenAddons.reduce((s, a) => s + Number(a.price), 0);
   const isInquiry = kind === "inquiry";
 
   function validate(s: number): Errors {
@@ -74,13 +95,10 @@ export default function RequestForm() {
     return (
       <Card className="mx-auto max-w-xl text-center">
         <p className="text-5xl" aria-hidden="true">🎬</p>
-        <h2 className="mt-3 font-display text-2xl font-bold text-burgundy">Thank you! Your request has been sent.</h2>
+        <h2 className="mt-3 font-display text-2xl font-bold text-burgundy">Your request is ready</h2>
         <p className="mt-2 text-muted">
-          {kind === "quotation"
-            ? "Our team will prepare a quotation and you will find it under Quotations."
-            : kind === "booking"
-              ? "We will confirm your booking and dates by email."
-              : "We will reply to your question by email."}
+          Sending requests online is not switched on yet, so this request was <b>not sent</b>. Please contact us directly with these
+          details for now. Once it is switched on, quotations will appear under Quotations.
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <Link href="/client" className="rounded-lg bg-burgundy px-4 py-2 text-sm font-semibold text-white hover:bg-wine">
@@ -103,7 +121,9 @@ export default function RequestForm() {
   return (
     <form onSubmit={next} noValidate className="grid gap-6 lg:grid-cols-[1fr_18rem]">
       <div className="min-w-0">
-        <DemoBanner />
+        <p className="mb-5 rounded-lg bg-peach/30 px-3 py-2 text-xs text-wine">
+          Preview: packages and prices are live, but sending a request online is not switched on yet.
+        </p>
         {!isInquiry && (
           <ol className="mb-6 flex gap-2" aria-label="Steps">
             {STEPS.map((s, i) => (
@@ -153,7 +173,7 @@ export default function RequestForm() {
                       <label key={p.id} className={`cursor-pointer rounded-xl border p-4 ${pkg.id === p.id ? "border-burgundy bg-ivory" : "border-line hover:border-gold"}`}>
                         <input type="radio" name="package" checked={pkg.id === p.id} onChange={() => setForm((f) => ({ ...f, packageId: p.id }))} className="sr-only" />
                         <span className="block font-semibold text-charcoal">{p.name}</span>
-                        <span className="block font-display text-lg font-bold text-burgundy">from {lkr(p.base_price)}</span>
+                        <span className="block font-display text-lg font-bold text-burgundy">from {lkr(Number(p.base_price))}</span>
                         <span className="block text-xs text-muted">{p.revision_limit} revision rounds</span>
                       </label>
                     ))}
@@ -176,7 +196,7 @@ export default function RequestForm() {
                           />
                           {a.name}
                         </span>
-                        <span className="text-muted">+{lkr(a.price)}</span>
+                        <span className="text-muted">+{lkr(Number(a.price))}</span>
                       </label>
                     ))}
                   </div>
@@ -262,12 +282,12 @@ export default function RequestForm() {
           <ul className="mt-3 space-y-1 text-sm">
             <li className="flex justify-between gap-2">
               <span>{pkg.name} package</span>
-              <span>{lkr(pkg.base_price)}</span>
+              <span>{lkr(Number(pkg.base_price))}</span>
             </li>
             {chosenAddons.map((a) => (
               <li key={a.id} className="flex justify-between gap-2 text-muted">
                 <span>{a.name}</span>
-                <span>{lkr(a.price)}</span>
+                <span>{lkr(Number(a.price))}</span>
               </li>
             ))}
           </ul>

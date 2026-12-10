@@ -1,5 +1,4 @@
 import PortalShell, { Icon, type NavItem } from "@/components/portal/PortalShell";
-import { clientNotifications } from "@/lib/mock/client";
 
 const nav: NavItem[] = [
   { href: "/client", label: "Dashboard", icon: <Icon d={["M3 12l9-8 9 8", "M5 10v10h14V10"]} /> },
@@ -14,7 +13,7 @@ export const metadata = { title: "Client portal | Lova Studio" };
 
 export default function ClientLayout({ children }: LayoutProps<"/client">) {
   return (
-    <PortalShell title="Client portal" nav={nav} notifications={clientNotifications}>
+    <PortalShell title="Client portal" nav={nav} requireRole="client">
       {children}
     </PortalShell>
   );

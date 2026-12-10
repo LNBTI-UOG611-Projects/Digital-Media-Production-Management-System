@@ -54,8 +54,8 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
 export function StatusBadge({ status }: { status: string }) {
   const tone: Tone =
     ["approved", "accepted", "paid", "done", "delivered", "completed", "confirmed", "final"].includes(status) ? "good"
-    : ["rejected", "declined", "overdue", "cancelled", "changes_requested", "changes requested"].includes(status) ? "bad"
-    : ["pending", "sent", "awaiting", "review", "in_review"].includes(status) ? "warn"
+    : ["rejected", "declined", "overdue", "cancelled", "changes_requested", "changes requested", "expired"].includes(status) ? "bad"
+    : ["pending", "sent", "awaiting", "review", "in_review", "unpaid", "pending_verification"].includes(status) ? "warn"
     : status === "in_progress" ? "info"
     : "neutral";
   return <Badge tone={tone}>{label(status)}</Badge>;
@@ -112,14 +112,6 @@ export function Notice({ children, onDismiss }: { children: ReactNode; onDismiss
 
 export function EmptyState({ children }: { children: ReactNode }) {
   return <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{children}</p>;
-}
-
-export function DemoBanner() {
-  return (
-    <p className="mb-5 rounded-lg bg-peach/30 px-3 py-2 text-xs text-wine">
-      Preview: this page shows sample data. Changes you make here are not saved yet.
-    </p>
-  );
 }
 
 export const lkr = (n: number) => `LKR ${n.toLocaleString("en-LK")}`;
