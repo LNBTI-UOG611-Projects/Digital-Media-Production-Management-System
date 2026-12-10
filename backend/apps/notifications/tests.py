@@ -73,6 +73,8 @@ class NotificationApiTests(TestCase):
         r = self.api.get("/api/notifications/?unread=true")
         self.assertEqual([x["message"] for x in r.data["results"]], ["second"])
         self.assertEqual(self.api.get("/api/notifications/unread-count/").data, {"unread": 1})
+        r = self.api.get("/api/notifications/?read=true")
+        self.assertEqual([x["message"] for x in r.data["results"]], ["first"])
 
     def test_cannot_read_someone_elses(self):
         self.assertEqual(self.api.post(f"/api/notifications/{self.theirs.pk}/read/").status_code, 404)

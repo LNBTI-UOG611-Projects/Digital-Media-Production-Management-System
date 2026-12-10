@@ -15,7 +15,7 @@ class NotificationPagination(PageNumberPagination):
 
 class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     """
-    GET  /api/notifications/                 own notifications, newest first (?unread=true, ?page=)
+    GET  /api/notifications/                 own notifications, newest first (?unread=true, ?read=true, ?page=)
     GET  /api/notifications/unread-count/    {"unread": n}  for the bell badge
     POST /api/notifications/{id}/read/       mark one as read
     POST /api/notifications/read-all/        mark all as read  -> {"updated": n}
@@ -27,6 +27,8 @@ class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         qs = Notification.objects.filter(user=self.request.user)
         if self.request.query_params.get("unread") in ("true", "1"):
             qs = qs.filter(is_read=False)
+        elif self.request.query_params.get("read") in ("true", "1"):
+            qs = qs.filter(is_read=True)
         return qs
 
     @action(detail=False, methods=["get"], url_path="unread-count")

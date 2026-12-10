@@ -43,6 +43,27 @@ class MeUpdateSerializer(serializers.ModelSerializer):
         return value
 
 
+class ChangeEmailSerializer(serializers.Serializer):
+    """Ask to change the signed-in user's email. Nothing changes until the link sent to the new address is opened."""
+
+    new_email = serializers.EmailField()
+    current_password = serializers.CharField(write_only=True, style={"input_type": "password"})
+
+    def validate_current_password(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Your current password is not correct.")
+        return value
+
+    def validate_new_email(self, value):
+        value = value.strip().lower()
+        user = self.context["request"].user
+        if value == user.email.lower():
+            raise serializers.ValidationError("This is already your email address.")
+        if User.objects.filter(email__iexact=value).exclude(pk=user.pk).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return value
+
+
 class ChangePasswordSerializer(serializers.Serializer):
     """The signed-in user's current password, then the new one (checked against Django's password rules)."""
 

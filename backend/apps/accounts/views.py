@@ -4,7 +4,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .serializers import ChangePasswordSerializer, LoginSerializer, MeUpdateSerializer, RegisterSerializer, UserSerializer
+from . import email_change
+from .serializers import ChangeEmailSerializer, ChangePasswordSerializer, LoginSerializer, MeUpdateSerializer, RegisterSerializer, UserSerializer
 
 
 class LoginView(TokenObtainPairView):
@@ -43,6 +44,43 @@ class ChangePasswordView(GenericAPIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response({"detail": "Your password has been changed."})
+
+
+class ChangeEmailView(GenericAPIView):
+    """POST /api/auth/me/email/  {new_email, current_password}  ->  200 {"detail", "pending_email"}.
+
+    Emails a confirmation link to the new address; the account keeps its current email until it is opened.
+    400 {"new_email": [...]} or {"current_password": [...]}; 503 when the email could not be sent.
+    """
+    serializer_class = ChangeEmailSerializer
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        new_email = serializer.validated_data["new_email"]
+        try:
+            email_change.send_verification(request.user, new_email)
+        except Exception:
+            email_change.logger.exception("Could not send the email-change link to user %s", request.user.pk)
+            return Response({"detail": "We could not send the confirmation email. Please try again later."},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({"detail": f"We sent a confirmation link to {new_email}.", "pending_email": new_email})
+
+
+class VerifyEmailView(GenericAPIView):
+    """POST /api/auth/verify-email/  {token}  ->  200 {"detail", "email"}, or 400 {"detail"} for a bad/expired/used link.
+
+    Open to anyone holding the link (it may be opened on another device); the signed token is the proof.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        try:
+            user = email_change.confirm(str(request.data.get("token", "")))
+        except email_change.EmailChangeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": "Your email address has been changed.", "email": user.email})
 
 
 class RegisterView(CreateAPIView):
