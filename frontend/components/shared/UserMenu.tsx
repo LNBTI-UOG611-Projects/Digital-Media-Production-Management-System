@@ -1,0 +1,108 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, LogOut } from "lucide-react";
+import { clearSession } from "@/lib/api";
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
+}
+
+type Props = {
+  name: string;
+  roleLabel: string;
+};
+
+/** The header's account button: shows who is signed in and holds the log out action. */
+export default function UserMenu({ name, roleLabel }: Props) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const firstItem = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    firstItem.current?.focus();
+    const onPointer = (e: PointerEvent) => {
+      if (!wrapper.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function logout() {
+    setOpen(false);
+    clearSession();
+    router.replace("/login");
+  }
+
+  return (
+    <div ref={wrapper} className="relative">
+      <button
+        ref={trigger}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        className="flex items-center gap-3 rounded-full border border-line bg-white py-1 pl-1 pr-3 hover:bg-ivory focus:outline-none focus-visible:ring-2 focus-visible:ring-burgundy"
+      >
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-burgundy text-sm font-semibold text-ivory" aria-hidden="true">
+          {initials(name)}
+        </span>
+        <span className="hidden text-left leading-tight sm:block">
+          <span className="block text-sm font-semibold text-charcoal">{name}</span>
+          <span className="block text-xs text-muted">{roleLabel}</span>
+        </span>
+        <span className="sr-only sm:hidden">Account menu for {name}</span>
+        <ChevronDown size={16} aria-hidden="true" className={`text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <div
+          id={menuId}
+          role="menu"
+          aria-label="Account"
+          className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-lg border border-line bg-white shadow-lg"
+        >
+          <div className="flex items-center gap-3 border-b border-line bg-ivory px-4 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-burgundy font-semibold text-ivory" aria-hidden="true">
+              {initials(name)}
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs text-muted">Signed in as</p>
+              <p className="truncate font-semibold text-charcoal">{name}</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-burgundy">{roleLabel}</p>
+            </div>
+          </div>
+          <div className="p-1">
+            <button
+              ref={firstItem}
+              type="button"
+              role="menuitem"
+              onClick={logout}
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-semibold text-burgundy hover:bg-ivory focus:bg-ivory focus:outline-none"
+            >
+              <LogOut size={18} aria-hidden="true" />
+              Log out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

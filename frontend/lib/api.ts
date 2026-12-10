@@ -1,87 +1,110 @@
-// Calls the Django API with the signed-in user's token. Use it from client components.
-// Any role can use these: apiGet / apiPost / apiPatch / apiDelete. Errors are thrown as ApiError,
-// whose message is ready to show to the user and whose .fields holds per-field messages from the server.
-// In components, prefer the useApi / useAction hooks in "@/lib/useApi".
-import { clearSession, readSession, updateSession } from "@/lib/session";
+// Signed-in requests to the Django API.
+// Reads the session saved by lib/auth.ts, sends the access token, and refreshes it once when it has expired.
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+import type { Session } from "@/lib/auth";
 
-/** Field name -> messages, as Django REST Framework sends them for a 400 response. */
-export type FieldErrors = Record<string, string[]>;
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+const KEY = "lova_session";
 
+/** Thrown for any failed request. status is 0 when the server could not be reached.
+ *  fields holds the server's message for each rejected field (on a 400), e.g. { name: "Enter a name." } */
 export class ApiError extends Error {
   status: number;
-  fields: FieldErrors;
-  constructor(message: string, status: number, fields: FieldErrors = {}) {
+  fields: Record<string, string>;
+  constructor(status: number, message: string, fields: Record<string, string> = {}) {
     super(message);
     this.status = status;
     this.fields = fields;
   }
 }
- 
-/** Turn a DRF error body ({"detail": "..."} or {"field": ["..."]}) into one readable message plus per-field messages. */
-function readErrors(body: unknown): { message: string; fields: FieldErrors } | null {
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return Array.isArray(body) && body.length ? { message: body.map(String).join(" "), fields: {} } : null;
-  }
-  const fields: FieldErrors = {};
-  for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
-    const list = Array.isArray(value) ? value : [value];
-    fields[key] = list.filter((v) => v !== null && v !== undefined).map((v) => (typeof v === "string" ? v : JSON.stringify(v)));
-  }
-  const message = Object.values(fields).flat().join(" ");
-  return message ? { message, fields } : null;
+
+/** The storage that holds the session: localStorage if "remember me" was ticked, otherwise sessionStorage. */
+function sessionStore(): Storage | null {
+  if (typeof window === "undefined") return null;
+  if (window.localStorage.getItem(KEY)) return window.localStorage;
+  if (window.sessionStorage.getItem(KEY)) return window.sessionStorage;
+  return null;
 }
 
-async function request<T>(path: string, init: RequestInit = {}, canRetry = true): Promise<T> {
-  const session = readSession();
-  let res: Response;
+export function getSession(): Session | null {
+  const raw = sessionStore()?.getItem(KEY);
+  if (!raw) return null;
   try {
-    res = await fetch(`${API_URL}${path}`, {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(session ? { Authorization: `Bearer ${session.access}` } : {}),
-        ...init.headers,
-      },
-    });
+    return JSON.parse(raw) as Session;
   } catch {
-    throw new ApiError("Cannot reach the server. Please try again later.", 0);
+    return null;
   }
-
-  if (res.status === 401 && canRetry && session?.refresh) {
-    // The access token has expired: get a new one with the refresh token, then try once more.
-    const refreshed = await fetch(`${API_URL}/auth/token/refresh/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh: session.refresh }),
-    }).catch(() => null);
-    if (refreshed?.ok) {
-      const { access } = (await refreshed.json()) as { access: string };
-      updateSession({ access });
-      return request<T>(path, init, false);
-    }
-    clearSession();
-    // A full page load on purpose: it clears every bit of signed-in state.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = "/login";
-    throw new ApiError("Your session has expired. Please sign in again.", 401);
-  }
-  if (!res.ok) {
-    const parsed = readErrors(await res.json().catch(() => null));
-    if (res.status === 400 && parsed) throw new ApiError(parsed.message, 400, parsed.fields);
-    if (res.status === 403) throw new ApiError(parsed?.message || "You do not have permission to do this.", 403);
-    if (res.status === 404) throw new ApiError(parsed?.message || "This could not be found.", 404);
-    throw new ApiError("Something went wrong. Please try again.", res.status);
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
 }
 
-const send = <T,>(method: string, path: string, body?: unknown) =>
-  request<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+export function clearSession() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(KEY);
+  window.sessionStorage.removeItem(KEY);
+}
 
-export const apiGet = <T,>(path: string) => request<T>(path);
-export const apiPost = <T = unknown,>(path: string, body?: unknown) => send<T>("POST", path, body ?? {});
-export const apiPatch = <T = unknown,>(path: string, body?: unknown) => send<T>("PATCH", path, body ?? {});
-export const apiDelete = (path: string) => send<void>("DELETE", path);
+/** Swap the refresh token for a new access token. Returns null if the refresh token is no longer valid. */
+async function refreshAccess(session: Session): Promise<string | null> {
+  const res = await fetch(`${API_URL}/auth/token/refresh/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh: session.refresh }),
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const { access } = (await res.json()) as { access: string };
+  sessionStore()?.setItem(KEY, JSON.stringify({ ...session, access }));
+  return access;
+}
+
+const MESSAGES: Record<number, string> = {
+  401: "Your session has ended. Please sign in again.",
+  403: "You do not have access to this page.",
+  404: "We could not find what you were looking for.",
+};
+
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+
+/** Turn an error body into a message and per-field messages. DRF sends {detail} or {field: [messages]}. */
+async function readError(res: Response): Promise<ApiError> {
+  const body: Record<string, unknown> = await res.json().catch(() => ({}));
+  const fields: Record<string, string> = {};
+  for (const [key, val] of Object.entries(body)) {
+    if (key !== "detail") fields[key] = Array.isArray(val) ? String(val[0]) : String(val);
+  }
+  const detail = typeof body.detail === "string" ? body.detail : undefined;
+  const message =
+    detail ??
+    (res.status === 400 ? fields.non_field_errors ?? "Please fix the highlighted fields." : undefined) ??
+    MESSAGES[res.status] ??
+    "Something went wrong. Please try again.";
+  return new ApiError(res.status, message, fields);
+}
+
+async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  const session = getSession();
+  if (!session) throw new ApiError(401, MESSAGES[401]);
+
+  const send = (token: string) =>
+    fetch(`${API_URL}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }).catch(() => {
+      throw new ApiError(0, "Cannot reach the server. Please try again later.");
+    });
+
+  let res = await send(session.access);
+  if (res.status === 401) {
+    const access = await refreshAccess(session);
+    if (access) res = await send(access);
+  }
+  if (!res.ok) throw await readError(res);
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+export const apiGet = <T>(path: string) => request<T>("GET", path);
+export const apiPost = <T>(path: string, body: unknown) => request<T>("POST", path, body);
+export const apiPatch = <T>(path: string, body: unknown) => request<T>("PATCH", path, body);
+export const apiDelete = (path: string) => request<void>("DELETE", path);

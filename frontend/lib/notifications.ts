@@ -7,7 +7,7 @@
 // Any component that changes read state calls notificationsChanged(), so the bell and the full page stay in step.
 
 import { useCallback, useEffect, useState } from "react";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiGet, apiPost } from "@/lib/apiClient";
 
 export type Notification = { id: number; kind: string; title: string; message: string; link: string; is_read: boolean; created_at: string };
 export type NotificationPage = { count: number; next: string | null; previous: string | null; results: Notification[] };

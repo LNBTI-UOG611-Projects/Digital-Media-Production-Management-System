@@ -5,8 +5,9 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.permissions import IsOwnerOrManager
+from core.permissions import IsOwner, IsOwnerOrManager
 
+from . import dashboard
 from .services import build_manager_dashboard
 
 
@@ -21,3 +22,11 @@ class ManagerDashboardView(APIView):
         except ValueError:
             raise ValidationError({"date": "Use the format YYYY-MM-DD."})
         return Response(build_manager_dashboard(ref))
+
+
+class OwnerDashboardView(APIView):
+    """GET /api/owner/dashboard/  everything the owner home page shows, in one call. Owner only."""
+    permission_classes = [IsOwner]
+
+    def get(self, request):
+        return Response(dashboard.build(request.user))

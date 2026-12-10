@@ -5,17 +5,14 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
 
+    # Runs after the owner's catalogue migration, which already adds description and an integer quantity:
+    # this one makes quantity a decimal (e.g. 1.5 days) and adds unit_price.
     dependencies = [
-        ('sales', '0001_initial'),
+        ('sales', '0002_catalogue_enquiry_review_and_quotations'),
     ]
 
     operations = [
-        migrations.AddField(
-            model_name='quotationitem',
-            name='description',
-            field=models.CharField(blank=True, max_length=255),
-        ),
-        migrations.AddField(
+        migrations.AlterField(
             model_name='quotationitem',
             name='quantity',
             field=models.DecimalField(decimal_places=2, default=1, max_digits=8),

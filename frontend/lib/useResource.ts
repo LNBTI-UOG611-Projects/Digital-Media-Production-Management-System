@@ -15,8 +15,8 @@
 // Built only on api.ts, useApi and useAction: no extra libraries.
 
 import { useCallback } from "react";
-import { apiDelete, apiPatch, apiPost } from "@/lib/api";
-import { useAction, useApi } from "@/lib/useApi";
+import { apiDelete, apiPatch, apiPost } from "@/lib/apiClient";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 export function useResource<TList>(name: string, options: { query?: string; enabled?: boolean } = {}) {
   const { query = "", enabled = true } = options;

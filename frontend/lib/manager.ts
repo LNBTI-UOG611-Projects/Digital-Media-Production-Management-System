@@ -1,4 +1,4 @@
-import { apiGet } from "@/lib/api";
+import { apiGet } from "@/lib/apiClient";
 
 export type Kpi = { label: string; value: string; note: string; tone?: "alert" | null };
 export type CellType = "shoot" | "edit" | "leave" | "free" | "conflict";
