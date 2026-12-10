@@ -99,9 +99,10 @@ class QuotationItem(TimeStampedModel):
     quotation = models.ForeignKey(Quotation, on_delete=models.CASCADE, related_name="items")
     package = models.ForeignKey(Package, null=True, blank=True, on_delete=models.PROTECT)
     addon = models.ForeignKey(AddOn, null=True, blank=True, on_delete=models.PROTECT)
-    description = models.CharField(max_length=255, blank=True)  # the name of a custom line, or extra detail
-    quantity = models.PositiveSmallIntegerField(default=1)
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    description = models.CharField(max_length=255, blank=True, db_default='')  # the name of a custom line, or extra detail
+    quantity = models.DecimalField(max_digits=8, decimal_places=2, default=1, db_default=1)  # decimal, e.g. 1.5 days
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)  # quantity x unit_price
 
     class Meta:
         ordering = ("id",)

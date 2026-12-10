@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "rest_framework", 
     "corsheaders", 
     "drf_spectacular",
+    "django_filters",
 
     'apps.accounts',
     'apps.clients',
@@ -62,6 +63,7 @@ INSTALLED_APPS = [
     'apps.notifications',
     'apps.reports',
     'apps.support',
+    'apps.manager',
 ]
 
 MIDDLEWARE = [
@@ -105,11 +107,20 @@ environ.Env.read_env(BASE_DIR / ".env")
 DATABASES = {
     "default": env.db("DATABASE_URL")
 }
-
+if "test" in sys.argv:
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
     
 DATABASES["default"]["CONN_MAX_AGE"] = 0
 if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
     DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
+    # Opening a connection to the hosted database takes seconds, so keep a few open and reuse them
+    # (runserver starts a new thread per request, so CONN_MAX_AGE alone would not reuse anything).
+    # Needs: pip install "psycopg[pool]"
+    try:
+        import psycopg_pool  # noqa: F401
+        DATABASES["default"]["OPTIONS"]["pool"] = {"min_size": 2, "max_size": 6, "timeout": 20}
+    except ImportError:
+        pass
 
 
 # Password validation
@@ -136,7 +147,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Colombo'
 
 USE_I18N = True
 
@@ -152,11 +163,15 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Email: printed to the console in development. Set EMAIL_BACKEND/EMAIL_HOST etc. in .env for real SMTP.
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Lova <no-reply@lova.lk>")
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")  # used for links in emails
 
 AUTH_USER_MODEL = 'accounts.User'
 
@@ -164,6 +179,8 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Turns the Manager's RuleViolation into the same 400/403 JSON bodies as DRF; everything else is handled as usual.
+    "EXCEPTION_HANDLER": "apps.manager.exceptions.exception_handler",
 }
 
 SIMPLE_JWT = {

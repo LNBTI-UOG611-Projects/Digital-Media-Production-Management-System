@@ -3,6 +3,7 @@ import type { NavSection, Role } from "./types/nav";
 
 export const ROLE_LABEL: Record<Role, string> = {
   owner: "Owner",
+  manager: "Manager",
   freelancer: "Freelancer",
 };
 
@@ -39,6 +40,42 @@ export const navConfig: Record<Role, NavSection[]> = {
         { id: "users", label: "Users", path: "/owner/users", icon: "Users" },
         { id: "blacklisted", label: "Blacklisted freelancers", path: "/owner/freelancers/blacklisted", icon: "UserX" },
         { id: "audit-log", label: "Audit log", path: "/owner/audit-log", icon: "ScrollText" },
+      ],
+    },
+  ],
+  manager: [
+    {
+      title: "Overview",
+      items: [
+        { id: "dashboard", label: "Dashboard", path: "/manager", icon: "LayoutDashboard" },
+        { id: "schedule", label: "Schedule", path: "/manager/schedule", icon: "CalendarDays" },
+      ],
+    },
+    {
+      title: "Sales and projects",
+      items: [
+        { id: "clients", label: "Clients", path: "/manager/clients", icon: "Building2" },
+        { id: "quotations", label: "Quotations", path: "/manager/quotations", icon: "FileText" },
+        { id: "projects", label: "Projects", path: "/manager/projects", icon: "FolderKanban" },
+        { id: "deliverables", label: "Deliverables", path: "/manager/deliverables", icon: "Upload" },
+        { id: "billing", label: "Billing", path: "/manager/billing", icon: "Receipt" },
+      ],
+    },
+    {
+      title: "People",
+      items: [
+        { id: "employees", label: "Employees", path: "/manager/employees", icon: "Users" },
+        { id: "leave", label: "Leave", path: "/manager/leave", icon: "CalendarOff" },
+        { id: "freelancers", label: "Freelancers", path: "/manager/freelancers", icon: "UserRound" },
+        { id: "job-board", label: "Job board", path: "/manager/job-board", icon: "Briefcase" },
+        { id: "ratings", label: "Ratings", path: "/manager/ratings", icon: "Star" },
+      ],
+    },
+    {
+      title: "Studio and system",
+      items: [
+        { id: "equipment", label: "Equipment", path: "/manager/equipment", icon: "Camera" },
+        { id: "audit-log", label: "Audit log", path: "/manager/audit", icon: "ScrollText" },
       ],
     },
   ],

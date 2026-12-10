@@ -57,6 +57,49 @@ class LoginTests(TestCase):
         self.assertEqual(r.data["role"], "manager")  # cannot promote yourself
 
 
+class ProfileAndPasswordTests(TestCase):
+    def setUp(self):
+        self.user = make("dilani", "manager", first_name="Dilani", last_name="Fernando")
+        self.api = APIClient()
+        self.api.force_authenticate(self.user)
+
+    def change(self, current, new):
+        return self.api.post("/api/auth/change-password/", {"current_password": current, "new_password": new}, format="json")
+
+    def test_me_patch_name_and_phone_are_trimmed_and_checked(self):
+        r = self.api.patch("/api/auth/me/", {"first_name": "  Dil ", "last_name": " F ", "phone": "+94 77 123 4567"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((r.data["first_name"], r.data["last_name"], r.data["phone"]), ("Dil", "F", "+94 77 123 4567"))
+        self.assertIn("first_name", self.api.patch("/api/auth/me/", {"first_name": "   "}, format="json").data)
+        self.assertIn("phone", self.api.patch("/api/auth/me/", {"phone": "call me"}, format="json").data)
+
+    def test_change_password(self):
+        r = self.change("Lova@1234", "Brighter-Sunset-42")
+        self.assertEqual(r.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Brighter-Sunset-42"))
+        self.assertEqual(APIClient().post("/api/auth/token/", {"username": "dilani", "password": "Brighter-Sunset-42"}, format="json").status_code, 200)
+
+    def test_wrong_current_password_is_refused(self):
+        r = self.change("wrong", "Brighter-Sunset-42")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("current_password", r.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Lova@1234"))
+
+    def test_weak_or_unchanged_new_password_is_refused(self):
+        for new in ("123", "password", "Lova@1234"):
+            with self.subTest(new=new):
+                r = self.change("Lova@1234", new)
+                self.assertEqual(r.status_code, 400)
+                self.assertIn("new_password", r.data)
+
+    def test_needs_sign_in_and_both_fields(self):
+        self.assertEqual(APIClient().post("/api/auth/change-password/", {}, format="json").status_code, 401)
+        r = self.api.post("/api/auth/change-password/", {}, format="json")
+        self.assertEqual(set(r.data), {"current_password", "new_password"})
+
+
 class RegisterTests(TestCase):
     def setUp(self):
         self.api = APIClient()
@@ -116,3 +159,68 @@ class PermissionTests(TestCase):
         self.assertEqual(self.check(IsStaffMember, cli), 403)
         self.assertEqual(self.check(roles("client", "freelancer"), cli), 200)
         self.assertEqual(self.check(IsManager, None), 401)
+
+
+class ChangeEmailTests(TestCase):
+    def setUp(self):
+        from django.core import mail
+        self.mail = mail
+        self.api = APIClient()
+        self.user = make("dilani", "manager", first_name="Dilani")
+        self.api.force_authenticate(self.user)
+
+    def ask(self, new_email="new@example.com", password="Lova@1234"):
+        return self.api.post("/api/auth/me/email/", {"new_email": new_email, "current_password": password}, format="json")
+
+    def token_from_mail(self):
+        import re
+        return re.search(r"token=(\S+)", self.mail.outbox[-1].body).group(1)
+
+    def verify(self, token):
+        return APIClient().post("/api/auth/verify-email/", {"token": token}, format="json")
+
+    def test_link_goes_to_new_address_and_changes_email_only_when_opened(self):
+        r = self.ask("New@Example.com")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["pending_email"], "new@example.com")
+        self.assertEqual(self.mail.outbox[-1].to, ["new@example.com"])
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "dilani@lova.lk")
+
+        r = self.verify(self.token_from_mail())
+        self.assertEqual(r.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "new@example.com")
+        self.assertEqual(self.mail.outbox[-1].to, ["dilani@lova.lk"])  # the old address is told
+
+    def test_link_works_once(self):
+        self.ask()
+        token = self.token_from_mail()
+        self.assertEqual(self.verify(token).status_code, 200)
+        self.assertEqual(self.verify(token).status_code, 400)
+
+    def test_wrong_password_taken_or_same_email_rejected(self):
+        make("other", "employee")
+        self.assertIn("current_password", self.ask(password="nope").data)
+        self.assertIn("new_email", self.ask("OTHER@lova.lk").data)
+        self.assertIn("new_email", self.ask("dilani@lova.lk").data)
+        self.assertEqual(len(self.mail.outbox), 0)
+
+    def test_tampered_or_expired_link_rejected(self):
+        from unittest import mock
+        self.ask()
+        token = self.token_from_mail()
+        self.assertEqual(self.verify(token[:-2] + "xx").status_code, 400)
+        with mock.patch("apps.accounts.email_change.EMAIL_CHANGE_MAX_AGE", -1):
+            r = self.verify(token)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("expired", r.data["detail"])
+
+    def test_address_taken_before_link_opened(self):
+        self.ask()
+        User.objects.filter(pk=make("late", "client").pk).update(email="new@example.com")
+        self.assertEqual(self.verify(self.token_from_mail()).status_code, 400)
+
+    def test_requires_sign_in(self):
+        r = APIClient().post("/api/auth/me/email/", {"new_email": "x@example.com", "current_password": "Lova@1234"}, format="json")
+        self.assertEqual(r.status_code, 401)

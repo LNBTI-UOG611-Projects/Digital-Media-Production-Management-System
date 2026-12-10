@@ -1,5 +1,5 @@
 // Teammates add their role here, e.g. | "manager"
-export type Role = "owner" | "freelancer";
+export type Role = "owner" | "manager" | "freelancer";
 
 export type NavItem = {
   id: string;
