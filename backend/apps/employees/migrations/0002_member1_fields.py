@@ -5,6 +5,29 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+def _reason_field(model, with_default):
+    field = models.TextField(blank=True, db_default='', default='') if with_default else models.TextField(blank=True)
+    field.set_attributes_from_name('reason')
+    field.model = model
+    return field
+
+
+def add_or_fix_reason(apps, schema_editor):
+    LeaveRequest = apps.get_model('employees', 'LeaveRequest')
+    table = LeaveRequest._meta.db_table
+    with schema_editor.connection.cursor() as cursor:
+        columns = {c.name for c in schema_editor.connection.introspection.get_table_description(cursor, table)}
+    if 'reason' in columns:
+        schema_editor.alter_field(LeaveRequest, _reason_field(LeaveRequest, False), _reason_field(LeaveRequest, True))
+    else:
+        schema_editor.add_field(LeaveRequest, _reason_field(LeaveRequest, True))
+
+
+def remove_reason(apps, schema_editor):
+    # Reversing leaves the column in place: it may belong to another branch's migration.
+    pass
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -39,10 +62,19 @@ class Migration(migrations.Migration):
             name='leave_type',
             field=models.CharField(choices=[('annual', 'Annual'), ('sick', 'Sick'), ('casual', 'Casual'), ('unpaid', 'Unpaid')], db_default='annual', default='annual', max_length=20),
         ),
-        migrations.AddField(
-            model_name='leaverequest',
-            name='reason',
-            field=models.TextField(blank=True, db_default='', default=''),
+        # The shared database may already have leaverequest.reason (added by another branch's migration,
+        # without a database default). Add the column only if it is missing; otherwise give it the default.
+        migrations.SeparateDatabaseAndState(
+            state_operations=[
+                migrations.AddField(
+                    model_name='leaverequest',
+                    name='reason',
+                    field=models.TextField(blank=True, db_default='', default=''),
+                ),
+            ],
+            database_operations=[
+                migrations.RunPython(add_or_fix_reason, remove_reason),
+            ],
         ),
         migrations.CreateModel(
             name='ExpenseClaim',
