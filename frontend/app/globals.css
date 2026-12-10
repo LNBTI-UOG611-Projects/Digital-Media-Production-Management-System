@@ -10,7 +10,8 @@
   --color-gold: #c58a4a;     /* small decorative accents only */
   --color-muted: #74645d;    /* secondary text */
   --color-line: #e8dcd1;     /* borders */
-  --font-display: "Rockwell", "Zilla Slab", Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
   --font-slate: ui-monospace, "Courier New", monospace;
 
   /* clapperboard "clap" used on the login page */
@@ -26,5 +27,5 @@
 body {
   background: var(--color-ivory);
   color: var(--color-charcoal);
-  font-family: var(--font-geist-sans, system-ui), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
 }

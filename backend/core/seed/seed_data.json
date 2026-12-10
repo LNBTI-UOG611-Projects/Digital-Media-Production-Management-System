@@ -104,6 +104,7 @@
     "service_type": "Videography",
     "event_date": "2026-12-10",
     "budget": "450000.00",
+    "details": "Corporate launch event at our Colombo office. We need a 2-3 minute highlight video plus full speeches recorded.",
     "status": "accepted"
    },
    {
@@ -113,6 +114,7 @@
     "service_type": "Photography",
     "event_date": "2026-12-18",
     "budget": "250000.00",
+    "details": "Engagement photo shoot at Galle Fort, around 3 hours, with edited photos delivered online.",
     "status": "quoted"
    },
    {
@@ -122,6 +124,7 @@
     "service_type": "Voice-over",
     "event_date": "2026-11-30",
     "budget": "120000.00",
+    "details": "Voice-over in English and Sinhala for a 90-second product explainer video.",
     "status": "accepted"
    },
    {
@@ -131,6 +134,7 @@
     "service_type": "Photography",
     "event_date": "2027-01-15",
     "budget": "80000.00",
+    "details": "Product photos for our online shop, about 40 items on a white background. Can you do it in our studio?",
     "status": "new"
    },
    {
@@ -140,6 +144,7 @@
     "service_type": "Presenting",
     "event_date": "2026-11-25",
     "budget": "150000.00",
+    "details": "We need a presenter for a two-day trade exhibition stand in Colombo.",
     "status": "accepted"
    },
    {
@@ -149,6 +154,7 @@
     "service_type": "Videography",
     "event_date": "2026-10-05",
     "budget": "600000.00",
+    "details": "Brand film for our hotel group, filmed across three properties.",
     "status": "accepted"
    },
    {
@@ -158,6 +164,7 @@
     "service_type": "Photography",
     "event_date": "2027-02-14",
     "budget": "60000.00",
+    "details": "Birthday party photography on Valentine's Day evening, around 4 hours. Is our budget enough?",
     "status": "new"
    }
   ],
@@ -1324,37 +1331,43 @@
     "id": 1,
     "name": "Basic Photo Shoot",
     "base_price": "50000.00",
-    "revision_limit": 2
+    "revision_limit": 2,
+    "service_type": "Photography"
    },
    {
     "id": 2,
     "name": "Corporate Video",
     "base_price": "250000.00",
-    "revision_limit": 3
+    "revision_limit": 3,
+    "service_type": "Videography"
    },
    {
     "id": 3,
     "name": "Event Coverage",
     "base_price": "120000.00",
-    "revision_limit": 2
+    "revision_limit": 2,
+    "service_type": "Videography"
    },
    {
     "id": 4,
     "name": "Voice-over Package",
     "base_price": "60000.00",
-    "revision_limit": 2
+    "revision_limit": 2,
+    "service_type": "Voice-over"
    },
    {
     "id": 5,
     "name": "Presenter Package",
     "base_price": "90000.00",
-    "revision_limit": 1
+    "revision_limit": 1,
+    "service_type": "Presenting"
    },
    {
     "id": 6,
     "name": "Brand Film Premium",
     "base_price": "500000.00",
-    "revision_limit": 3
+    "revision_limit": 3,
+    "service_type": "Videography"
    }
   ],
   "quotation_item": [

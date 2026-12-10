@@ -29,6 +29,9 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health),
     path("api/auth/", include("apps.accounts.urls")),
+    path("api/owner/", include("apps.reports.urls")),
+    path("api/freelancer/", include("apps.freelancers.urls")),
+    path("api/", include("apps.sales.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema")),
 ]
