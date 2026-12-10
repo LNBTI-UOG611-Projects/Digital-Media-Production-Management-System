@@ -1,6 +1,6 @@
 "use client";
 // In-app notifications for every role. The API is role-neutral (/api/notifications/, built in apps/notifications):
-//   GET  /notifications/?unread=true&page=   own notifications, newest first, 20 a page
+//   GET  /notifications/?unread=true&page=   own notifications, newest first, 20 a page (?read=true for read ones only)
 //   GET  /notifications/unread-count/        {"unread": n}
 //   POST /notifications/<id>/read/           mark one read
 //   POST /notifications/read-all/            mark all read

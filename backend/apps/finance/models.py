@@ -26,9 +26,9 @@ class Payment(TimeStampedModel):
     slip_link = models.TextField(null=True, blank=True)
     verified = models.BooleanField(default=False)
     paid_on = models.DateField(null=True, blank=True)
-    reference = models.CharField(max_length=100, blank=True)
-    status = models.CharField(max_length=20, default="recorded")  # recorded, void
-    void_reason = models.TextField(blank=True)
+    reference = models.CharField(max_length=100, blank=True, db_default='')
+    status = models.CharField(max_length=20, default="recorded", db_default='recorded')  # recorded, void
+    void_reason = models.TextField(blank=True, db_default='')
 
 
 class Refund(TimeStampedModel):

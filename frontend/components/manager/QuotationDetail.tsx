@@ -78,7 +78,7 @@ export default function QuotationDetail({ id }: { id: string }) {
         <p className="mt-3 text-sm text-muted">Valid until {fmtDateYear(q.expiry)}</p>
       </Card>
 
-      {dialog === "edit" && <QuoteForm quote={q} onClose={close} onDone={() => { setDialog(null); setNotice("Draft saved."); reload(); }} />}
+      {dialog === "edit" && <QuoteForm quote={q} onClose={close} onDone={(_, sent) => { setDialog(null); setNotice(sent ? "Quotation sent." : "Draft saved."); reload(); }} />}
       {dialog === "send" && (
         <ConfirmModal title="Send this quotation?" confirmLabel="Send" busy={act.busy} error={act.error} onClose={close}
           onConfirm={() => confirmRun(`/manager/quotations/${q.id}/send/`, {}, "Quotation sent.")}>

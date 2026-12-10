@@ -17,7 +17,7 @@ class Assignment(TimeStampedModel):
     from_time = models.DateTimeField()
     to_time = models.DateTimeField()
     rate = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
-    notes = models.TextField(blank=True)
+    notes = models.TextField(blank=True, db_default='')
 
     def clean(self):
         """Enforce the assignment rules. Call full_clean() before saving from an API view."""

@@ -11,11 +11,11 @@ import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { markAllRead, markRead, usePoll, type Notification, type NotificationPage } from "@/lib/notifications";
 import { useAction } from "@/lib/useApi";
 
-type Filter = "all" | "unread";
+type Filter = "all" | "unread" | "read";
 
 /**
  * Full notifications list for any role (render it from app/<role>/notifications/page.tsx).
- * All / Unread tabs, mark one or all as read, "Show more" pages of 20. Refreshes with the bell (every 60 s).
+ * All / Unread / Read tabs, mark one or all as read, "Show more" pages of 20. Refreshes with the bell (every 60 s).
  */
 export default function NotificationsPage() {
   const [filter, setFilter] = useState<Filter>("all");
@@ -27,7 +27,7 @@ export default function NotificationsPage() {
 
   // Reloads every page shown so far, so marking one read or a 60-second refresh keeps the list in place.
   const load = useCallback(() => {
-    const query = filter === "unread" ? "&unread=true" : "";
+    const query = filter === "all" ? "" : `&${filter}=true`;
     const pageCalls = Array.from({ length: pages }, (_, i) =>
       // A page past the end (after items were read on the Unread tab) is a 404: treat it as empty.
       apiGet<NotificationPage>(`/notifications/?page=${i + 1}${query}`).catch((e) => {
@@ -58,13 +58,13 @@ export default function NotificationsPage() {
         subtitle={data ? (data.unread ? `${data.unread} unread` : "You are all caught up") : undefined}
         actions={<Btn variant="outline" disabled={!data?.unread || act.busy} onClick={() => act.run(markAllRead)}>Mark all as read</Btn>}
       />
-      <Tabs label="Show" value={filter} onChange={changeFilter} tabs={[{ value: "all", label: "All" }, { value: "unread", label: "Unread", count: data?.unread }]} />
+      <Tabs label="Show" value={filter} onChange={changeFilter} tabs={[{ value: "all", label: "All" }, { value: "unread", label: "Unread", count: data?.unread }, { value: "read", label: "Read" }]} />
 
       {act.error && <ErrorBox message={act.error} />}
       {error && <ErrorBox message={error} onRetry={load} />}
       {!data && !error && <Loading />}
       {data && (current ?? data).items.length === 0 && (
-        <Empty>{filter === "unread" ? "No unread notifications." : "You have no notifications yet."}</Empty>
+        <Empty>{filter === "unread" ? "No unread notifications." : filter === "read" ? "No read notifications yet." : "You have no notifications yet."}</Empty>
       )}
 
       {data && (current ?? data).items.length > 0 && (

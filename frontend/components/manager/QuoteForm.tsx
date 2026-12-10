@@ -12,9 +12,12 @@ import { useAction, useApi } from "@/lib/useApi";
 
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
-/** Create a draft quotation (quote omitted) or edit a draft. */
+/**
+ * Create a draft quotation (quote omitted) or edit a draft. "Save & send" saves, then sends it to the client.
+ * onDone gets the id and whether it was sent.
+ */
 export default function QuoteForm({ quote, clientId, onClose, onDone }: {
-  quote?: QuotationDetailData; clientId?: string; onClose: () => void; onDone: (id: number) => void;
+  quote?: QuotationDetailData; clientId?: string; onClose: () => void; onDone: (id: number, sent: boolean) => void;
 }) {
   const { data, error, loading } = useApi<QuotationOptions>("/manager/quotations/options/");
   const [client, setClient] = useState(String(quote?.client_id ?? clientId ?? ""));
@@ -22,28 +25,41 @@ export default function QuoteForm({ quote, clientId, onClose, onDone }: {
   const [eventDate, setEventDate] = useState(quote?.event_date ?? "");
   const [expiry, setExpiry] = useState(quote?.expiry ?? inDays(14));
   const [lines, setLines] = useState<Line[]>(() => (quote ? toLines(quote.items) : [blankLine()]));
+  const [confirmSend, setConfirmSend] = useState(false);
+  // Set once a new draft is saved, so a retry after a failed send edits that draft instead of making another.
+  const [savedId, setSavedId] = useState<number | undefined>(quote?.id);
   const act = useAction();
   const catalog: CatalogEntry[] = data ? [
     ...data.packages.map((p) => ({ kind: "package" as const, id: p.id, name: p.name, price: p.price })),
     ...data.addons.map((a) => ({ kind: "addon" as const, id: a.id, name: a.name, price: a.price })),
   ] : [];
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
+  async function save(send: boolean) {
     const body = { service_type: service, event_date: eventDate, expiry, items: toPayload(lines) };
-    const out = await act.run(() => (quote
-      ? apiPatch<{ id: number }>(`/manager/quotations/${quote.id}/`, body)
-      : apiPost<{ id: number }>("/manager/quotations/", { ...body, client: client ? Number(client) : null })));
-    if (out) onDone(out.id);
+    const out = await act.run(async () => {
+      const saved = savedId
+        ? await apiPatch<{ id: number }>(`/manager/quotations/${savedId}/`, body)
+        : await apiPost<{ id: number }>("/manager/quotations/", { ...body, client: client ? Number(client) : null });
+      setSavedId(saved.id);
+      if (send) await apiPost(`/manager/quotations/${saved.id}/send/`);
+      return saved;
+    });
+    if (out) onDone(out.id, send);
+    else setConfirmSend(false);
   }
 
+  // Closing after a new draft was saved (but not sent) still opens that draft.
+  const close = () => (savedId && !quote ? onDone(savedId, false) : onClose());
+  const ready = !act.busy && Boolean(client) && Boolean(service.trim());
+  const sendError = savedId && !quote && act.error ? " The draft was saved; fix the problem and try again." : "";
+
   return (
-    <Modal title={quote ? "Edit draft quotation" : "New quotation"} onClose={onClose} wide>
+    <Modal title={quote ? "Edit draft quotation" : "New quotation"} onClose={close} wide>
       {loading && !data && <Loading />}
       {error && <ErrorBox message={error} />}
       {data && (
-        <form className="space-y-4" onSubmit={save}>
-          <FormError message={act.error} />
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(false); }}>
+          <FormError message={act.error ? act.error + sendError : undefined} />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Client" htmlFor="qf-client" error={act.fields.client?.[0]} hint={quote ? "The client cannot be changed." : data.clients.length === 0 ? "Add a client first." : undefined}>
               <Select id="qf-client" value={client} onChange={(e) => setClient(e.target.value)} disabled={Boolean(quote)} required>
@@ -63,10 +79,19 @@ export default function QuoteForm({ quote, clientId, onClose, onDone }: {
             </Field>
           </div>
           <LineItems lines={lines} onChange={setLines} errors={act.fields.items} catalog={catalog} />
-          <div className="flex justify-end gap-2">
-            <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
-            <Btn type="submit" disabled={act.busy || !client || !service.trim()}>{act.busy ? "Saving…" : quote ? "Save draft" : "Save as draft"}</Btn>
-          </div>
+          {confirmSend ? (
+            <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-burgundy bg-peach/20 px-4 py-3">
+              <p className="mr-auto text-sm text-charcoal">Send to the client now? They are notified, and the quotation can no longer be edited.</p>
+              <Btn variant="ghost" onClick={() => setConfirmSend(false)} disabled={act.busy}>Back</Btn>
+              <Btn onClick={() => save(true)} disabled={!ready}>{act.busy ? "Sending…" : "Send now"}</Btn>
+            </div>
+          ) : (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Btn variant="ghost" onClick={close}>Cancel</Btn>
+              <Btn type="submit" variant="outline" disabled={!ready}>{act.busy ? "Saving…" : quote ? "Save draft" : "Save as draft"}</Btn>
+              <Btn onClick={() => { act.clear(); setConfirmSend(true); }} disabled={!ready}>Save &amp; send</Btn>
+            </div>
+          )}
         </form>
       )}
     </Modal>

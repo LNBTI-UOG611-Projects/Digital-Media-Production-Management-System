@@ -34,7 +34,7 @@ class QuotationItem(TimeStampedModel):
     quotation = models.ForeignKey(Quotation, on_delete=models.CASCADE, related_name="items")
     package = models.ForeignKey(Package, null=True, blank=True, on_delete=models.PROTECT)
     addon = models.ForeignKey(AddOn, null=True, blank=True, on_delete=models.PROTECT)
-    description = models.CharField(max_length=255, blank=True)
-    quantity = models.DecimalField(max_digits=8, decimal_places=2, default=1)
+    description = models.CharField(max_length=255, blank=True, db_default='')
+    quantity = models.DecimalField(max_digits=8, decimal_places=2, default=1, db_default=1)
     unit_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     amount = models.DecimalField(max_digits=12, decimal_places=2)  # quantity x unit_price

@@ -63,6 +63,48 @@ function DetailsForm({ me, onSaved }: { me: Me; onSaved: (m: Me) => void }) {
   );
 }
 
+/** Changing the email sends a link to the new address; the account keeps the current email until it is opened. */
+function EmailForm({ me }: { me: Me }) {
+  const empty = { new_email: "", current_password: "" };
+  const [form, setForm] = useState(empty);
+  const [sentTo, setSentTo] = useState<string>();
+  const act = useAction();
+  const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const r = await act.run(() => apiPost<{ pending_email: string }>("/auth/me/email/", form));
+    if (r) { setForm(empty); setSentTo(r.pending_email); }
+  }
+
+  return (
+    <Card title="Email address">
+      <form onSubmit={send} className="space-y-4" noValidate>
+        <p className="text-sm text-muted">
+          Your current email is <span className="break-all font-semibold text-charcoal">{me.email}</span>. To change it, enter the new address:
+          
+        </p>
+        {sentTo && (
+          <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            We sent a confirmation link to <strong className="break-all">{sentTo}</strong>. Open it within 24 hours to finish the change.
+            Until then you keep using {me.email}.
+          </p>
+        )}
+        <FormError message={Object.keys(act.fields).length ? undefined : act.error} />
+        <Field label="New email address" htmlFor="new_email" error={first(act.fields.new_email)}>
+          <Input id="new_email" type="email" autoComplete="email" required maxLength={254} value={form.new_email} onChange={set("new_email")} aria-invalid={!!act.fields.new_email} />
+        </Field>
+        <Field label="Current password" htmlFor="email_password" error={first(act.fields.current_password)}>
+          <Input id="email_password" type="password" autoComplete="current-password" required value={form.current_password} onChange={set("current_password")} aria-invalid={!!act.fields.current_password} />
+        </Field>
+        <div className="flex justify-end">
+          <Btn type="submit" disabled={act.busy || !form.new_email.trim() || !form.current_password}>{act.busy ? "Sending…" : "Send confirmation link"}</Btn>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
 function PasswordForm() {
   const empty = { current_password: "", new_password: "", confirm: "" };
   const [form, setForm] = useState(empty);
@@ -100,15 +142,16 @@ function PasswordForm() {
   );
 }
 
-/** Profile & settings for any role (render it from app/<role>/profile/page.tsx). Uses /api/auth/me/ and /api/auth/change-password/. */
+/** Profile & settings for any role (render it from app/<role>/profile/page.tsx). Uses /api/auth/me/, /api/auth/me/email/ and /api/auth/change-password/. */
 export default function ProfilePage() {
   const me = useApi<Me>("/auth/me/");
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <PageHead title="Profile & settings" subtitle="Your name, phone number and password" />
+      <PageHead title="Profile & settings" subtitle="Your name, phone number, email and password" />
       {me.error && <ErrorBox message={me.error} onRetry={me.reload} />}
       {!me.data && !me.error && <Loading />}
       {me.data && <DetailsForm key={me.data.id} me={me.data} onSaved={me.reload} />}
+      {me.data && <EmailForm me={me.data} />}
       <PasswordForm />
     </div>
   );

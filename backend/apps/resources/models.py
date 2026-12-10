@@ -17,14 +17,14 @@ class EquipmentKit(TimeStampedModel):
 
 class Equipment(TimeStampedModel):
     kit = models.ForeignKey(EquipmentKit, null=True, blank=True, on_delete=models.SET_NULL, related_name="items")
-    name = models.CharField(max_length=255, blank=True)  # e.g. "Sony FX6"; blank shows category + serial
+    name = models.CharField(max_length=255, blank=True, db_default='')  # e.g. "Sony FX6"; blank shows category + serial
     serial_no = models.CharField(max_length=100, unique=True)
     qr_code = models.CharField(max_length=100, blank=True)
     category = models.CharField(max_length=100)  # camera, lens, lighting, audio, drone, accessory
     status = models.CharField(max_length=20, default="available")
     daily_rate = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     purchase_date = models.DateField(null=True, blank=True)
-    notes = models.TextField(blank=True)
+    notes = models.TextField(blank=True, db_default='')
 
     def __str__(self):
         return f"{self.category} {self.serial_no}"
@@ -67,14 +67,14 @@ class CheckoutLog(TimeStampedModel):
     out_at = models.DateTimeField()
     in_at = models.DateTimeField(null=True, blank=True)
     condition_in = models.TextField(blank=True)
-    damaged = models.BooleanField(default=False)  # flagged as damaged when checked in
+    damaged = models.BooleanField(default=False, db_default=False)  # flagged as damaged when checked in
 
 
 class MaintenanceLog(TimeStampedModel):
     equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE, related_name="maintenance_logs")
     service_date = models.DateField()  # when the work is due to start (or started)
     notes = models.TextField(blank=True)
-    status = models.CharField(max_length=20, default="scheduled")  # scheduled, in_progress, completed
+    status = models.CharField(max_length=20, default="scheduled", db_default='scheduled')  # scheduled, in_progress, completed
     completed_on = models.DateField(null=True, blank=True)
 
 
@@ -82,7 +82,7 @@ class Studio(TimeStampedModel):
     name = models.CharField(max_length=255)
     type = models.CharField(max_length=50)  # voice, photo
     hourly_rate = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
-    is_active = models.BooleanField(default=True)  # inactive studios cannot be booked
+    is_active = models.BooleanField(default=True, db_default=True)  # inactive studios cannot be booked
 
     def __str__(self):
         return self.name
@@ -94,7 +94,7 @@ class StudioBooking(TimeStampedModel):
     from_time = models.DateTimeField()
     to_time = models.DateTimeField()
     buffer_mins = models.PositiveIntegerField(default=30)
-    status = models.CharField(max_length=20, default="booked")  # booked, cancelled
+    status = models.CharField(max_length=20, default="booked", db_default='booked')  # booked, cancelled
 
     def clean(self):
         if self.status == "cancelled":

@@ -56,7 +56,7 @@ function FromQuotation({ onClose }: { onClose: () => void }) {
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={large} onChange={(e) => setLarge(e.target.checked)} className="h-4 w-4 accent-burgundy" />
-            This is a large project (freelancers can be hired for photo and video roles)
+            Hire freelancers
           </label>
           <div className="flex justify-end gap-2">
             <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
@@ -119,9 +119,9 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
       <Field label="Notes" htmlFor="np-notes"><Textarea id="np-notes" value={form.notes} onChange={set("notes")} /></Field>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={form.is_large} onChange={(e) => setForm({ ...form, is_large: e.target.checked })} className="h-4 w-4 accent-burgundy" />
-        This is a large project (freelancers can be hired for photo and video roles)
+        Hire freelancers
       </label>
-      <p className="text-xs text-muted">The project starts at Quoted. It still needs a paid deposit (or the owner&apos;s waiver) to be confirmed.</p>
+      {/* <p className="text-xs text-muted">The project starts at Quoted. It still needs a paid deposit (or the owner&apos;s waiver) to be confirmed.</p> */}
       <div className="flex justify-end gap-2">
         <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
         <Btn type="submit" disabled={!form.client || !form.title.trim() || act.busy}>{act.busy ? "Creating…" : "Create project"}</Btn>
