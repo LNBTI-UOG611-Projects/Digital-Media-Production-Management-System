@@ -6,9 +6,9 @@ import { Field, FormError, Input, Select } from "@/components/ui/Form";
 import { blankLine, LineItems, toLines, toPayload, type CatalogEntry, type Line } from "@/components/ui/LineItems";
 import { Modal } from "@/components/ui/Modal";
 import { ErrorBox, Loading } from "@/components/ui/State";
-import { apiPatch, apiPost } from "@/lib/api";
+import { apiPatch, apiPost } from "@/lib/apiClient";
 import type { QuotationDetailData, QuotationOptions } from "@/lib/managerTypes";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 

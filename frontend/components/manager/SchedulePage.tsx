@@ -10,7 +10,7 @@ import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { fmtRange, titleCase } from "@/lib/format";
 import type { ScheduleRow } from "@/lib/manager";
-import { useApi } from "@/lib/useApi";
+import { useApi } from "@/lib/useApiClient";
 
 type Data = {
   week: { label: string; start: string };

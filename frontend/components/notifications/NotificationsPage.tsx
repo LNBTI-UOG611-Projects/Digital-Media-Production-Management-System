@@ -6,10 +6,10 @@ import { Btn } from "@/components/ui/Btn";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
-import { apiGet } from "@/lib/api";
+import { apiGet } from "@/lib/apiClient";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { markAllRead, markRead, usePoll, type Notification, type NotificationPage } from "@/lib/notifications";
-import { useAction } from "@/lib/useApi";
+import { useAction } from "@/lib/useApiClient";
 
 type Filter = "all" | "unread" | "read";
 

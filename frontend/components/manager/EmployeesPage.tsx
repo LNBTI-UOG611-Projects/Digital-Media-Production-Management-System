@@ -8,7 +8,7 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { fmtDate, fmtRange, money, titleCase } from "@/lib/format";
-import { useApi } from "@/lib/useApi";
+import { useApi } from "@/lib/useApiClient";
 import { ActiveToggle, CancelLeaveModal, type Clash, LeaveModal, type LeaveRow, type Licence, LicencesSection, ProfileModal, type Skill } from "./PeopleModals";
 
 type Cert = { name: string; expiry_date: string | null; expired: boolean; expiring?: boolean };

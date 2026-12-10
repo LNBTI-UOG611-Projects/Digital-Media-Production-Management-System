@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { clearSession } from "@/lib/api";
 
 function initials(name: string) {
@@ -13,15 +14,17 @@ function initials(name: string) {
 type Props = {
   name: string;
   roleLabel: string;
+  /** Optional: adds a "Profile & settings" link above Log out. */
+  profileHref?: string;
 };
 
 /** The header's account button: shows who is signed in and holds the log out action. */
-export default function UserMenu({ name, roleLabel }: Props) {
+export default function UserMenu({ name, roleLabel, profileHref }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const firstItem = useRef<HTMLButtonElement>(null);
+  const firstItem = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   const menuId = useId();
 
   useEffect(() => {
@@ -90,8 +93,20 @@ export default function UserMenu({ name, roleLabel }: Props) {
             </div>
           </div>
           <div className="p-1">
+            {profileHref && (
+              <Link
+                ref={firstItem}
+                href={profileHref}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm text-charcoal hover:bg-ivory focus:bg-ivory focus:outline-none"
+              >
+                <UserRound size={18} aria-hidden="true" />
+                Profile &amp; settings
+              </Link>
+            )}
             <button
-              ref={firstItem}
+              ref={profileHref ? undefined : firstItem}
               type="button"
               role="menuitem"
               onClick={logout}

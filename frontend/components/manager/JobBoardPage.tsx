@@ -9,9 +9,9 @@ import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form"
 import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
-import { apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/apiClient";
 import { fmtDateTime, money, titleCase } from "@/lib/format";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 type Role = { id: number; project_id: number; project: string; role_type: string; rate_min: string | null; rate_max: string | null; status: string; applications: number; invitations: number; deadline: string | null };
 type Data = { results: Role[]; postable_roles: { id: number; label: string }[] };

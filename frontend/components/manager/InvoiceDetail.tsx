@@ -10,10 +10,10 @@ import { Field, Textarea } from "@/components/ui/Form";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
-import { apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/apiClient";
 import { fmtDateYear, moneyExact, titleCase } from "@/lib/format";
 import type { InvoiceDetailData, PaymentRow } from "@/lib/managerTypes";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 type Dialog = { kind: "edit" | "cancel" | "pay" } | { kind: "editPayment" | "voidPayment"; payment: PaymentRow };
 const linkBtn = "text-burgundy hover:underline focus:outline-none focus-visible:underline";

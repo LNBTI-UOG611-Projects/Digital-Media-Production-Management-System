@@ -9,9 +9,9 @@ import { FormModal, type FormValues } from "@/components/ui/FormModal";
 import { Modal } from "@/components/ui/Modal";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
-import { apiPatch, apiPost } from "@/lib/api";
+import { apiPatch, apiPost } from "@/lib/apiClient";
 import { fmtDateTime, fmtDateYear, fmtRange, titleCase, toInputDateTime } from "@/lib/format";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 export type Brief = { project: string; from_time: string; to_time: string; status?: string } | null;
 export type OpenMaintenance = { id: number; service_date: string; status: string; notes: string } | null;

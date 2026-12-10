@@ -6,10 +6,10 @@ import { Btn } from "@/components/ui/Btn";
 import { Field, FormError, Input } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
-import { apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/apiClient";
 import { fmtRange, money, titleCase } from "@/lib/format";
 import type { CandidatesData } from "@/lib/managerTypes";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 /**
  * Pick a person for one project role. Shows who is free, who is booked and who is on leave.

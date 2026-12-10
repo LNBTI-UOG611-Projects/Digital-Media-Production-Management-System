@@ -14,11 +14,11 @@ import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form"
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
-import { apiDelete, apiPatch, apiPost } from "@/lib/api";
+import { apiDelete, apiPatch, apiPost } from "@/lib/apiClient";
 import { fmtDate, fmtDateTime, fmtRange, money, moneyExact, titleCase } from "@/lib/format";
 import type { ProjectDetailData, ProjectRoleRow, ProjectTask, RoleAssignment } from "@/lib/managerTypes";
 import { useSession } from "@/lib/session";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 type Sheet = ProjectDetailData["call_sheets"][number];
 type Dialog =

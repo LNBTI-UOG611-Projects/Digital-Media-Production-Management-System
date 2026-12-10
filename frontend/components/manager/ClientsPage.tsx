@@ -11,7 +11,7 @@ import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
 import type { ClientRow } from "@/lib/managerTypes";
-import { useApi } from "@/lib/useApi";
+import { useApi } from "@/lib/useApiClient";
 
 type Data = { results: ClientRow[]; counts: { active: number; archived: number } };
 

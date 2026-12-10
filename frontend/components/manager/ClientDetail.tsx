@@ -9,10 +9,10 @@ import { Card } from "@/components/ui/Card";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
-import { apiDelete, apiPost } from "@/lib/api";
+import { apiDelete, apiPost } from "@/lib/apiClient";
 import { fmtDate, fmtDateYear, moneyExact, titleCase } from "@/lib/format";
 import type { ClientContactRow, ClientDetailData } from "@/lib/managerTypes";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 type Dialog = { kind: "edit" | "archive" | "restore" | "addContact" } | { kind: "editContact" | "removeContact"; contact: ClientContactRow };
 const linkBtn = "text-burgundy hover:underline focus:outline-none focus-visible:underline";

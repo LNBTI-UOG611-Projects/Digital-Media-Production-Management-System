@@ -9,9 +9,9 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
-import { apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/apiClient";
 import { fmtDateTime, titleCase } from "@/lib/format";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 import DeliverableSlots from "./DeliverableSlots";
 
 type Version = {

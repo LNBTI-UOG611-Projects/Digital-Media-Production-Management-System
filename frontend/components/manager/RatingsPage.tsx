@@ -8,9 +8,9 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
-import { apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/apiClient";
 import { fmtDate, titleCase } from "@/lib/format";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 type Person = { id: number; name: string; kind: string; composite: number | null; ratings: number; manager: number | null; client: number | null; peer: number | null; objective: number | null; recent: number[]; low: boolean };
 type People = { results: Person[]; weights: Record<string, number> };

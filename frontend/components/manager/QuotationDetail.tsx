@@ -10,10 +10,10 @@ import { Field, Input } from "@/components/ui/Form";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { PageHead } from "@/components/ui/PageHead";
 import { ErrorBox, Loading } from "@/components/ui/State";
-import { apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/apiClient";
 import { fmtDate, fmtDateYear, moneyExact, titleCase } from "@/lib/format";
 import type { QuotationDetailData } from "@/lib/managerTypes";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 type Dialog = "edit" | "send" | "accepted" | "rejected";
 

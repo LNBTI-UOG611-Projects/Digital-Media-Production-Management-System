@@ -10,10 +10,10 @@ import { FormModal } from "@/components/ui/FormModal";
 import { Field, FormError, Input, Select } from "@/components/ui/Form";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
-import { apiDelete, apiPatch, apiPost } from "@/lib/api";
+import { apiDelete, apiPatch, apiPost } from "@/lib/apiClient";
 import { fmtDate, money, titleCase } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 import { ActiveToggle, type Licence, LicencesSection, ProfileModal } from "./PeopleModals";
 
 type Item = { id: number; link: string; role_on_item: string; tags: string; verification: string; cited: boolean; average: number | null; reviews: { score: string; reviewer: string }[] };

@@ -7,10 +7,10 @@ import { Btn } from "@/components/ui/Btn";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Modal } from "@/components/ui/Modal";
-import { apiDelete, apiPatch, apiPost } from "@/lib/api";
+import { apiDelete, apiPatch, apiPost } from "@/lib/apiClient";
 import { fmtRange, toInputDateTime } from "@/lib/format";
 import type { ProjectDetailData, ProjectRoleRow, ProjectTask, RoleAssignment } from "@/lib/managerTypes";
-import { useAction } from "@/lib/useApi";
+import { useAction } from "@/lib/useApiClient";
 
 type Done = { onClose: () => void; onDone: () => void };
 const first = (fields: Record<string, string[]>, name: string) => fields[name]?.[0];

@@ -11,9 +11,9 @@ import { Field, FormError, Input } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
-import { apiPatch, apiPost } from "@/lib/api";
+import { apiPatch, apiPost } from "@/lib/apiClient";
 import { fmtDateTime, fmtRange, money, titleCase, toInputDateTime } from "@/lib/format";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 type Applicant = {
   id: number; freelancer_id: number; name: string; tier: string; proposed_rate: string | null; match_score: string | null; status: string;

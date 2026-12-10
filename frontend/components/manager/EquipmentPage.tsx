@@ -10,9 +10,9 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
-import { apiDelete, apiPatch, apiPost } from "@/lib/api";
+import { apiDelete, apiPatch, apiPost } from "@/lib/apiClient";
 import { fmtDateTime, fmtDateYear, fmtRange, money, titleCase } from "@/lib/format";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 import { useResource } from "@/lib/useResource";
 import {
   BookingModal, CompleteMaintenanceModal, HistoryModal, ItemModal, MaintenanceModal, StudioModal, itemName,

@@ -6,10 +6,10 @@ import { Btn } from "@/components/ui/Btn";
 import { Field, FormError, Input, Select } from "@/components/ui/Form";
 import { blankLine, LineItems, toLines, toPayload, type Line } from "@/components/ui/LineItems";
 import { Modal } from "@/components/ui/Modal";
-import { apiPatch, apiPost } from "@/lib/api";
+import { apiPatch, apiPost } from "@/lib/apiClient";
 import { moneyExact, titleCase } from "@/lib/format";
 import type { InvoiceDetailData, PaymentRow } from "@/lib/managerTypes";
-import { useAction } from "@/lib/useApi";
+import { useAction } from "@/lib/useApiClient";
 
 type Done = { onClose: () => void; onDone: (id: number) => void };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());

@@ -7,7 +7,7 @@ import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
 import { money, titleCase } from "@/lib/format";
-import { useApi } from "@/lib/useApi";
+import { useApi } from "@/lib/useApiClient";
 
 type Row = { id: number; name: string; tier: string; day_rate: string | null; location: string; skills: { name: string; level: number; verified: boolean }[]; rating: number | null; portfolio_total: number; portfolio_verified: number; jobs_done: number };
 type Data = { results: Row[]; tiers: string[]; counts: Record<string, number> };

@@ -10,10 +10,10 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
-import { apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/apiClient";
 import { fmtDate, money } from "@/lib/format";
 import type { ClientOptions, ProjectRow, Stage } from "@/lib/managerTypes";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 type Quotes = { results: { id: number; client: string; service: string; total: string; event_date: string | null }[]; templates: { id: number; name: string }[] };
 

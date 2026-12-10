@@ -5,9 +5,9 @@ import { useState } from "react";
 import { Btn } from "@/components/ui/Btn";
 import { Field, FormError, Input, Textarea } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
-import { apiPatch, apiPost } from "@/lib/api";
+import { apiPatch, apiPost } from "@/lib/apiClient";
 import type { ClientContactRow, ClientDetailData } from "@/lib/managerTypes";
-import { useAction } from "@/lib/useApi";
+import { useAction } from "@/lib/useApiClient";
 
 type Done = { onClose: () => void; onDone: (id?: number) => void };
 type Person = { first_name: string; last_name: string; email: string; phone: string; position: string };

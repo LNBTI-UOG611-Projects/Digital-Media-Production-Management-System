@@ -6,10 +6,10 @@ import { Card } from "@/components/ui/Card";
 import { Field, FormError, Input } from "@/components/ui/Form";
 import { PageHead } from "@/components/ui/PageHead";
 import { ErrorBox, Loading } from "@/components/ui/State";
-import { apiPatch, apiPost } from "@/lib/api";
+import { apiPatch, apiPost } from "@/lib/apiClient";
 import { updateSession } from "@/lib/session";
 import { titleCase } from "@/lib/format";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 type Me = { id: number; username: string; email: string; first_name: string; last_name: string; role: string; phone: string; status: string };
 

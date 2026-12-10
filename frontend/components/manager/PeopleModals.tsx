@@ -9,9 +9,9 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
 import { FormModal } from "@/components/ui/FormModal";
 import { Modal } from "@/components/ui/Modal";
-import { apiDelete, apiPatch, apiPost } from "@/lib/api";
+import { apiDelete, apiPatch, apiPost } from "@/lib/apiClient";
 import { fmtDateYear, fmtRange } from "@/lib/format";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 
 export type Skill = { name: string; level: number; verified: boolean };
 export type Licence = { id: number; name: string; expiry_date: string | null; expired: boolean; expiring: boolean; state: string; days_left: number | null };

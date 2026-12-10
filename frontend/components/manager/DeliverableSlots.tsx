@@ -12,7 +12,7 @@ import { Select } from "@/components/ui/Form";
 import { FormModal, type FormFieldConfig, type FormValues } from "@/components/ui/FormModal";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { fmtDateYear, titleCase } from "@/lib/format";
-import { useAction } from "@/lib/useApi";
+import { useAction } from "@/lib/useApiClient";
 import { useResource } from "@/lib/useResource";
 
 type Slot = {

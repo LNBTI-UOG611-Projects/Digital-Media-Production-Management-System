@@ -114,15 +114,20 @@ block in `settings.py`. **Run `python manage.py migrate`** to get it. It adds `k
   `common.notify()` and `notify_many()` now pass through to it and take the same keyword arguments. Inactive users are skipped.
 - Give a `link` (a frontend path such as `/employee/schedule`). The bell then opens that page when someone clicks the item.
 
-**DashboardShell header (shared).** It now holds a notification bell and an account menu.
-- The bell shows the unread count and the latest items, with mark one / mark all as read. It polls every 60 s, but
-  only while the tab is visible.
-- The account menu has *Profile & settings* and *Sign out*. The sidebar *Sign out* is still there too.
-- Both link into your role's own area. For each role, add two one-line routes:
+**Layout: the shared sidebar shell (`components/shared/DashboardShell`, from develop).** Each role's menu is in
+`lib/nav-config.ts`. The shell takes two optional props, so any role can add the bell and a profile link:
+- `headerExtras={<NotificationBell allHref="/<role>/notifications" />}` adds the notification bell
+  (`components/dashboard/NotificationBell`). It shows the unread count and the latest items, with mark one / mark all
+  as read, and polls every 60 s while the tab is visible.
+- `profileHref="/<role>/profile"` adds *Profile & settings* to the account menu.
+- Wrap the layout in `components/dashboard/RequireRole` to send signed-out users to /login and other roles home.
+  See `app/manager/layout.tsx`.
+- Those links need two one-line routes per role:
   - `app/<role>/notifications/page.tsx` renders `components/notifications/NotificationsPage`
   - `app/<role>/profile/page.tsx` renders `components/account/ProfilePage`
 
-  Until a role adds them, those two links lead to a 404.
+**Two API clients.** `lib/api.ts` + `lib/useApi.ts` are develop's (owner, freelancer). The manager and the shared
+profile / notifications pages use `lib/apiClient.ts` + `lib/useApiClient.ts` (per-field message lists, `useAction`).
 - Yogya's `components/shared/UserMenu` and `LogoutButton` (on `feature/Yogya`) do the same job for the freelancer
   shell. We should agree on keeping one of them.
 

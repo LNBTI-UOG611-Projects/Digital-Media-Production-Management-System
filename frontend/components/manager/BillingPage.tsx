@@ -9,7 +9,7 @@ import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
 import { fmtDateYear, moneyExact, titleCase } from "@/lib/format";
 import type { InvoiceRow } from "@/lib/managerTypes";
-import { useApi } from "@/lib/useApi";
+import { useApi } from "@/lib/useApiClient";
 
 type Data = { results: InvoiceRow[]; summary: { outstanding: string; open: number; overdue: number } };
 const TABS = [{ value: "open", label: "Open" }, { value: "paid", label: "Paid" }, { value: "cancelled", label: "Cancelled" }, { value: "", label: "All" }];

@@ -8,7 +8,7 @@ import { DataTable } from "@/components/ui/DataTable";
 import { Field, Input, Select } from "@/components/ui/Form";
 import { PageHead } from "@/components/ui/PageHead";
 import { fmtDateTime, titleCase } from "@/lib/format";
-import { useApi } from "@/lib/useApi";
+import { useApi } from "@/lib/useApiClient";
 
 type Kind = "override" | "cancel" | "delete" | "decision";
 type Entry = {

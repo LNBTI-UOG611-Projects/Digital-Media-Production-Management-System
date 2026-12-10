@@ -12,7 +12,7 @@ import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
 import { fmtDateYear, moneyExact, titleCase } from "@/lib/format";
 import type { QuotationRow } from "@/lib/managerTypes";
-import { useApi } from "@/lib/useApi";
+import { useApi } from "@/lib/useApiClient";
 
 const TABS = ["", "draft", "sent", "accepted", "rejected"] as const;
 

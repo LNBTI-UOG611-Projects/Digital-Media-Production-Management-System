@@ -7,9 +7,9 @@ import { FormError } from "@/components/ui/Form";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
-import { apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/apiClient";
 import { fmtDate, fmtRange, titleCase } from "@/lib/format";
-import { useAction, useApi } from "@/lib/useApi";
+import { useAction, useApi } from "@/lib/useApiClient";
 import { CancelLeaveModal, type Clash, LeaveModal } from "./PeopleModals";
 
 type Row = { id: number; employee: string; employee_id: number; job_title: string; from_date: string; to_date: string; days: number; status: string; reason: string; conflicts: Clash[] };

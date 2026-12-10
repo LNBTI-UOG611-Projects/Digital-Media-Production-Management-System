@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Btn } from "@/components/ui/Btn";
-import { apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/apiClient";
 import { useSession } from "@/lib/session";
 import { ROLE_HOME } from "@/lib/auth";
 

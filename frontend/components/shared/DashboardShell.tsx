@@ -18,10 +18,14 @@ function useSessionName(fallback: string) {
 type Props = {
   role: Role;
   children: React.ReactNode;
+  /** Optional, shown in the header before the account menu (e.g. a notification bell). */
+  headerExtras?: React.ReactNode;
+  /** Optional, adds a "Profile & settings" link to the account menu. */
+  profileHref?: string;
 };
 
 /** The page frame for a signed-in role: sidebar on the left, header with the account menu on top. */
-export default function DashboardShell({ role, children }: Props) {
+export default function DashboardShell({ role, children, headerExtras, profileHref }: Props) {
   const roleLabel = ROLE_LABEL[role];
   const userName = useSessionName(roleLabel);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -52,7 +56,10 @@ export default function DashboardShell({ role, children }: Props) {
             <Menu size={20} aria-hidden="true" />
           </button>
           <p className="hidden font-display text-lg text-burgundy md:block">{roleLabel} workspace</p>
-          <UserMenu name={userName} roleLabel={roleLabel} />
+          <div className="flex items-center gap-2">
+            {headerExtras}
+            <UserMenu name={userName} roleLabel={roleLabel} profileHref={profileHref} />
+          </div>
         </header>
 
         <main className="flex-1 px-4 py-6 md:px-8 print:p-0">{children}</main>
