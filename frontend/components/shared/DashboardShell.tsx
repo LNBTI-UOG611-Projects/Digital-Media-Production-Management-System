@@ -3,6 +3,7 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { Menu } from "lucide-react";
 import Sidebar from "@/components/shared/Sidebar/Sidebar";
+import NotificationBell from "@/components/shared/NotificationBell";
 import UserMenu from "@/components/shared/UserMenu";
 import { getSession } from "@/lib/api";
 import { ROLE_LABEL, navConfig } from "@/lib/nav-config";
@@ -52,7 +53,10 @@ export default function DashboardShell({ role, children }: Props) {
             <Menu size={20} aria-hidden="true" />
           </button>
           <p className="hidden font-display text-lg text-burgundy md:block">{roleLabel} workspace</p>
-          <UserMenu name={userName} roleLabel={roleLabel} />
+          <div className="flex items-center gap-2">
+            <NotificationBell />
+            <UserMenu name={userName} roleLabel={roleLabel} />
+          </div>
         </header>
 
         <main className="flex-1 px-4 py-6 md:px-8 print:p-0">{children}</main>

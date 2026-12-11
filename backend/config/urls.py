@@ -15,6 +15,8 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
@@ -32,6 +34,10 @@ urlpatterns = [
     path("api/owner/", include("apps.reports.urls")),
     path("api/freelancer/", include("apps.freelancers.urls")),
     path("api/", include("apps.sales.urls")),
+    path("api/", include("apps.accounts.user_urls")),  # owner: /api/users/, /api/roles/
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema")),
 ]
+
+if settings.DEBUG:  # in development Django serves uploaded files itself
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

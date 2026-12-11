@@ -16,6 +16,8 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.CLIENT)
     phone = models.CharField(max_length=20, blank=True)
     status = models.CharField(max_length=20, default="active")
+    # Square profile picture, saved by the upload endpoint (512x512 JPEG). Empty when not set.
+    photo = models.ImageField(upload_to="profile-photos/", blank=True)
 
     def __str__(self):
         return self.get_full_name() or self.username

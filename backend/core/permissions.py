@@ -9,7 +9,9 @@ class HasRole(BasePermission):
 
     def has_permission(self, request, view):
         user = request.user
-        return bool(user and user.is_authenticated and user.role in self.allowed_roles)
+        # Only active accounts. Login already refuses others; this also stops a token issued before deactivation.
+        return bool(user and user.is_authenticated and user.role in self.allowed_roles
+                    and getattr(user, "status", "active") == "active")
 
 
 def roles(*allowed: str):

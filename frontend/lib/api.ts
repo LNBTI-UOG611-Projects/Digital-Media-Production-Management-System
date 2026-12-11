@@ -83,14 +83,16 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   const session = getSession();
   if (!session) throw new ApiError(401, MESSAGES[401]);
 
+  // FormData (file uploads) is sent as-is: the browser sets the multipart Content-Type itself.
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const send = (token: string) =>
     fetch(`${API_URL}${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(body !== undefined && !isForm ? { "Content-Type": "application/json" } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     }).catch(() => {
       throw new ApiError(0, "Cannot reach the server. Please try again later.");
     });
@@ -108,3 +110,5 @@ export const apiGet = <T>(path: string) => request<T>("GET", path);
 export const apiPost = <T>(path: string, body: unknown) => request<T>("POST", path, body);
 export const apiPatch = <T>(path: string, body: unknown) => request<T>("PATCH", path, body);
 export const apiDelete = (path: string) => request<void>("DELETE", path);
+/** POST a file upload. Build the FormData with the field names the endpoint expects. */
+export const apiUpload = <T>(path: string, form: FormData) => request<T>("POST", path, form);
