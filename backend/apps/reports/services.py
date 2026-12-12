@@ -168,9 +168,9 @@ def build_manager_dashboard(ref: date) -> dict:
         "week": {"start": monday.isoformat(), "end": sunday.isoformat(), "label": week_label(monday, sunday)},
         "kpis": [
             {"label": "Team utilisation", "value": f"{utilisation}%", "note": "this week"},
-            {"label": "Leave requests", "value": str(pending_leave), "note": "waiting for approval"},
-            {"label": "Open roles", "value": str(open_roles), "note": f"{counts['open_apps']} applications"},
-            {"label": "At-risk projects", "value": str(len(at_risk)), "note": "need attention", "tone": "alert" if at_risk else None},
+            {"label": "Leave requests", "value": str(pending_leave), "note": "waiting for approval", "href": "/manager/leave"},
+            {"label": "Open roles", "value": str(open_roles), "note": f"{counts['open_apps']} applications", "href": "/manager/job-board"},
+            {"label": "At-risk projects", "value": str(len(at_risk)), "note": "need attention", "tone": "alert" if at_risk else None, "href": "#at-risk"},
         ],
         "days": [f"{d:%a} {d.day}" for d in days],
         "schedule": schedule,

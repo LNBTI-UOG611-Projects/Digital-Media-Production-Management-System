@@ -139,7 +139,7 @@ export default function ManagerDashboard() {
               )}
             </Card>
 
-            <Card title="Projects at risk">
+            <Card id="at-risk" title="Projects at risk" className="scroll-mt-24">
               {data.at_risk.length === 0 ? (
                 <p className="py-4 text-sm text-muted">Nothing at risk right now.</p>
               ) : (

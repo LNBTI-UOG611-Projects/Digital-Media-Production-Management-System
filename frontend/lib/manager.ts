@@ -1,6 +1,6 @@
 import { apiGet } from "@/lib/apiClient";
 
-export type Kpi = { label: string; value: string; note: string; tone?: "alert" | null };
+export type Kpi = { label: string; value: string; note: string; tone?: "alert" | null; href?: string };
 export type CellType = "shoot" | "edit" | "leave" | "free" | "conflict";
 export type Cell = { type: CellType; label: string };
 export type ScheduleRow = { person: string; role: string; cells: Cell[] };
