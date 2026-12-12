@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { clearSession } from "@/lib/api";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -22,6 +24,7 @@ type Props = {
 export default function UserMenu({ name, roleLabel, profileHref }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const firstItem = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
@@ -47,8 +50,13 @@ export default function UserMenu({ name, roleLabel, profileHref }: Props) {
     };
   }, [open]);
 
-  function logout() {
+  function askLogout() {
     setOpen(false);
+    setConfirming(true);
+  }
+
+  function logout() {
+    setConfirming(false);
     clearSession();
     router.replace("/login");
   }
@@ -109,7 +117,7 @@ export default function UserMenu({ name, roleLabel, profileHref }: Props) {
               ref={profileHref ? undefined : firstItem}
               type="button"
               role="menuitem"
-              onClick={logout}
+              onClick={askLogout}
               className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-semibold text-burgundy hover:bg-ivory focus:bg-ivory focus:outline-none"
             >
               <LogOut size={18} aria-hidden="true" />
@@ -118,6 +126,15 @@ export default function UserMenu({ name, roleLabel, profileHref }: Props) {
           </div>
         </div>
       )}
+
+      {/* Portalled to <body> so the overlay isn't trapped in the sticky header's stacking context. */}
+      {confirming &&
+        createPortal(
+          <ConfirmModal title="Log out?" confirmLabel="Log out" onConfirm={logout} onClose={() => setConfirming(false)}>
+            You&rsquo;ll need to sign in again to get back to your dashboard.
+          </ConfirmModal>,
+          document.body,
+        )}
     </div>
   );
 }
