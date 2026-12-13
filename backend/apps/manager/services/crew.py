@@ -17,6 +17,22 @@ from .rules import (ACTIVE, UNVETTED_OR_BLOCKED, VETTED_TIERS, ensure_unlocked, 
 INACTIVE = ("cancelled", "declined")
 
 
+def match_score(user_skill, avg_rating) -> int:
+    """0-100: 55% the needed skill (level/5, x0.8 if unverified, 0.3 if none), 45% the manager rating (avg/5, 0.6 if none)."""
+    us = user_skill
+    skill_part = (us.level / 5 if us else 0.3) * (1 if (us and us.verified) or not us else 0.8)
+    rating_part = (float(avg_rating) / 5) if avg_rating is not None else 0.6
+    return round(100 * (0.55 * skill_part + 0.45 * rating_part))
+
+
+def match_score_for(user, role_type: str) -> int:
+    """match_score() for one person and one role type, e.g. a freelancer applying to an open role."""
+    skill = skill_needed(role_type)
+    us = UserSkill.objects.filter(user=user, skill__name=skill).first() if skill else None
+    avg = Rating.objects.filter(assignment__user=user, rater_type="manager").aggregate(a=Avg("overall"))["a"]
+    return match_score(us, avg)
+
+
 def candidates(role, start, end) -> tuple[bool, list[dict]]:
     """Who could fill this role in [start, end], best match first, with the reasons anyone is blocked or busy.
 
@@ -56,9 +72,7 @@ def candidates(role, start, end) -> tuple[bool, list[dict]]:
         busy = busy_of.get(u.id, [])
         leave = u.role == "employee" and u.id in on_leave_ids
         licensed = (not wants_drone) or u.id in licensed_ids
-        skill_part = (us.level / 5 if us else 0.3) * (1 if (us and us.verified) or not us else 0.8)
-        rating_part = (float(avg) / 5) if avg is not None else 0.6
-        score = round(100 * (0.55 * skill_part + 0.45 * rating_part))
+        score = match_score(us, avg)
         issues = []
         if leave:
             issues.append("On approved leave")

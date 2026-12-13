@@ -5,7 +5,9 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from . import email_change
-from .serializers import ChangeEmailSerializer, ChangePasswordSerializer, LoginSerializer, MeUpdateSerializer, RegisterSerializer, UserSerializer
+from .models import Skill
+from .serializers import (ChangeEmailSerializer, ChangePasswordSerializer, FreelancerRegisterSerializer, LoginSerializer,
+                          MeUpdateSerializer, RegisterSerializer, UserSerializer)
 
 
 class LoginView(TokenObtainPairView):
@@ -93,3 +95,13 @@ class RegisterView(CreateAPIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         return Response({"id": user.id, "username": user.username, "role": user.role}, status=status.HTTP_201_CREATED)
+
+
+class FreelancerRegisterView(RegisterView):
+    """GET  /api/auth/register/freelancer/  the skills a freelancer can choose from.
+    POST /api/auth/register/freelancer/  creates an applicant freelancer account. 201, or 400 with {field: [messages]}.
+    """
+    serializer_class = FreelancerRegisterSerializer
+
+    def get(self, request, *args, **kwargs):
+        return Response({"skills": list(Skill.objects.order_by("name").values_list("name", flat=True))})

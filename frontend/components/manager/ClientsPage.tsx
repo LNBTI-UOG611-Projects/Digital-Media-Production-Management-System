@@ -57,7 +57,7 @@ export default function ClientsPage() {
           </table>
         </div>
       ))}
-      {creating && <NewClientModal onClose={() => setCreating(false)} onDone={(id) => router.push(`/manager/clients/${id}`)} />}
+      {creating && <NewClientModal onClose={() => setCreating(false)} onDone={(id) => { setCreating(false); router.push(`/manager/clients/${id}`); }} />}
     </div>
   );
 }

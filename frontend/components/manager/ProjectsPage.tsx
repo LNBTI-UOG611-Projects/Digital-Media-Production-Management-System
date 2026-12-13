@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge, statusTone } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
+import { Combobox } from "@/components/ui/Combobox";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
@@ -28,7 +29,7 @@ function FromQuotation({ onClose }: { onClose: () => void }) {
 
   async function save() {
     const out = await act.run(() => apiPost<{ id: number }>("/manager/projects/from-quotation/", { quotation, template: template || null, title, is_large: large }));
-    if (out) router.push(`/manager/projects/${out.id}`);
+    if (out) { onClose(); router.push(`/manager/projects/${out.id}`); }
   }
 
   return (
@@ -81,25 +82,23 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const out = await act.run(() => apiPost<{ id: number }>("/manager/projects/", { ...form, client: Number(form.client), template: form.template || null }));
-    if (out) router.push(`/manager/projects/${out.id}`);
+    if (out) { onClose(); router.push(`/manager/projects/${out.id}`); }
   }
 
   return (
     <form className="space-y-4" onSubmit={save}>
       <FormError message={act.error} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Find a client" htmlFor="client-search">
-          <Input id="client-search" placeholder="Company or contact name" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </Field>
-        <Field label="Client" htmlFor="client" error={err("client")} hint={loading ? "Searching…" : error ? undefined : `${data?.results.length ?? 0} found`}>
-          <Select id="client" value={form.client} onChange={set("client")} required>
-            <option value="">Choose a client…</option>
-            {data?.results.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}{c.contact ? ` (${c.contact})` : ""} · {c.projects} past project{c.projects === 1 ? "" : "s"}</option>
-            ))}
-          </Select>
-        </Field>
-      </div>
+      <Field label="Client" htmlFor="client" error={err("client")} hint={form.client ? undefined : "Type a company or contact name, then choose from the list."}>
+        <Combobox
+          id="client" required placeholder="Search clients…" loading={loading}
+          value={form.client} onChange={(client) => setForm({ ...form, client })}
+          query={search} onQueryChange={setSearch} emptyText="No clients match"
+          options={(data?.results ?? []).map((c) => ({
+            value: String(c.id), label: c.name,
+            detail: `${c.contact ? `${c.contact} · ` : ""}${c.projects} past project${c.projects === 1 ? "" : "s"}`,
+          }))}
+        />
+      </Field>
       {error && <ErrorBox message={error} />}
       <Field label="Project title" htmlFor="np-title" error={err("title")}><Input id="np-title" value={form.title} onChange={set("title")} required /></Field>
       <div className="grid gap-4 sm:grid-cols-2">

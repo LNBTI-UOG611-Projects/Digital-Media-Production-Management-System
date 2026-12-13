@@ -62,7 +62,7 @@ export default function QuotationsPage() {
           </table>
         </div>
       ))}
-      {creating && <QuoteForm clientId={clientId || undefined} onClose={() => setCreating(false)} onDone={(id) => router.push(`/manager/quotations/${id}`)} />}
+      {creating && <QuoteForm clientId={clientId || undefined} onClose={() => setCreating(false)} onDone={(id) => { setCreating(false); router.push(`/manager/quotations/${id}`); }} />}
     </div>
   );
 }

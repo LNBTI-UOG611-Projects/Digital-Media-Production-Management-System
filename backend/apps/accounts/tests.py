@@ -224,3 +224,55 @@ class ChangeEmailTests(TestCase):
     def test_requires_sign_in(self):
         r = APIClient().post("/api/auth/me/email/", {"new_email": "x@example.com", "current_password": "Lova@1234"}, format="json")
         self.assertEqual(r.status_code, 401)
+
+
+class FreelancerRegisterTests(TestCase):
+    URL = "/api/auth/register/freelancer/"
+
+    def setUp(self):
+        from apps.accounts.models import Skill
+        self.api = APIClient()
+        for name in ("Photography", "Videography"):
+            Skill.objects.create(name=name)
+        self.manager = User.objects.create_user(username="mgr", password="x", role="manager")
+        self.data = {"first_name": "Kasun", "last_name": "P", "email": "k@example.com", "phone": "+94 77 123 4567",
+                     "username": "kasun", "password": "Str0ng-Pass!9", "location": "Colombo", "day_rate": "20000",
+                     "skills": [{"name": "photography", "level": 4}, {"name": "Videography", "level": 2}],
+                     "portfolio": ["https://example.com/work"]}
+
+    def post(self, **over):
+        return self.api.post(self.URL, {**self.data, **over}, format="json")
+
+    def test_get_lists_the_skills(self):
+        self.assertEqual(self.api.get(self.URL).data, {"skills": ["Photography", "Videography"]})
+
+    def test_creates_an_applicant_with_unverified_skills_and_portfolio(self):
+        from apps.accounts.models import UserSkill
+        from apps.freelancers.models import FreelancerProfile
+        from apps.notifications.models import Notification
+        r = self.post()
+        self.assertEqual(r.status_code, 201)
+        user = User.objects.get(username="kasun")
+        self.assertEqual(user.role, "freelancer")
+        profile = FreelancerProfile.objects.get(user=user)
+        self.assertEqual((profile.tier, profile.location, profile.day_rate), ("applicant", "Colombo", 20000))
+        self.assertEqual(set(UserSkill.objects.filter(user=user).values_list("skill__name", "level", "verified")),
+                         {("Photography", 4, False), ("Videography", 2, False)})
+        self.assertEqual(list(profile.portfolio_items.values_list("link", "verification")), [("https://example.com/work", "unverified")])
+        self.assertTrue(Notification.objects.filter(user=self.manager, link=f"/manager/freelancers/{profile.pk}").exists())
+        self.assertEqual(self.api.post("/api/auth/token/", {"username": "kasun", "password": "Str0ng-Pass!9"}, format="json").status_code, 200)
+
+    def test_field_errors_and_nothing_half_created(self):
+        r = self.post(skills=[], portfolio=[], phone="", location=" ")
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue({"skills", "portfolio", "phone", "location"} <= set(r.data))
+        r = self.post(skills=[{"name": "Juggling", "level": 3}])
+        self.assertIn("skills", r.data)
+        r = self.post(skills=[{"name": "Photography", "level": 3}, {"name": "photography", "level": 5}])
+        self.assertIn("skills", r.data)
+        r = self.post(portfolio=["not a link"])
+        self.assertIn("portfolio", r.data)
+        self.assertFalse(User.objects.filter(username="kasun").exists())
+
+    def test_day_rate_is_optional(self):
+        self.assertEqual(self.post(day_rate=None).status_code, 201)

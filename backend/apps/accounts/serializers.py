@@ -9,6 +9,10 @@ from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from apps.clients.models import Client, ClientContact
+from apps.freelancers.models import FreelancerProfile, PortfolioItem
+from core.notify import notify
+
+from .models import Skill, UserSkill
 
 User = get_user_model()
 
@@ -114,13 +118,11 @@ class LoginSerializer(TokenObtainPairSerializer):
         return data
 
 
-class RegisterSerializer(serializers.Serializer):
-    """Client sign-up: creates the User, the Client and the ClientContact together."""
+class NewAccountSerializer(serializers.Serializer):
+    """The fields and checks every self sign-up shares (client and freelancer)."""
 
-    client_type = serializers.ChoiceField(choices=Client.Type.choices)
     first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150)
-    company_name = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     email = serializers.EmailField()
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     username = serializers.CharField(max_length=30)
@@ -144,6 +146,13 @@ class RegisterSerializer(serializers.Serializer):
         validate_password(value)  # Django's rules (length, common passwords, numeric only)
         return value
 
+
+class RegisterSerializer(NewAccountSerializer):
+    """Client sign-up: creates the User, the Client and the ClientContact together."""
+
+    client_type = serializers.ChoiceField(choices=Client.Type.choices)
+    company_name = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
     def validate(self, attrs):
         if attrs["client_type"] == Client.Type.COMPANY and not attrs.get("company_name", "").strip():
             raise serializers.ValidationError({"company_name": "Enter your company or business name."})
@@ -160,4 +169,78 @@ class RegisterSerializer(serializers.Serializer):
         )
         client = Client.objects.create(client_type=data["client_type"], company_name=data["company_name"].strip())
         ClientContact.objects.create(client=client, user=user)
+        return user
+
+
+class SkillLevelSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=100)
+    level = serializers.IntegerField(min_value=1, max_value=5)
+
+
+class FreelancerRegisterSerializer(NewAccountSerializer):
+    """Freelancer sign-up: an applicant account the managers vet before it can be booked.
+
+    Creates the User (role freelancer), a FreelancerProfile at tier 'applicant', the skills they claim (unverified)
+    and their portfolio links (unverified). Managers and the owner are told a new application is waiting.
+    """
+
+    MAX_SKILLS, MAX_LINKS = 8, 5
+
+    phone = serializers.CharField(max_length=20)
+    location = serializers.CharField(max_length=255)
+    day_rate = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0, required=False, allow_null=True, default=None)
+    skills = SkillLevelSerializer(many=True)
+    portfolio = serializers.ListField(child=serializers.URLField(max_length=500), min_length=1)
+
+    def validate_phone(self, value):
+        value = value.strip()
+        if not re.fullmatch(r"\+?[0-9 ()-]{7,20}", value):
+            raise serializers.ValidationError("Enter a valid phone number.")
+        return value
+
+    def validate_location(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Enter the city or area you work from.")
+        return value
+
+    def validate_skills(self, value):
+        if not value:
+            raise serializers.ValidationError("Choose at least one skill.")
+        if len(value) > self.MAX_SKILLS:
+            raise serializers.ValidationError(f"Choose at most {self.MAX_SKILLS} skills.")
+        known = {s.name.lower(): s for s in Skill.objects.all()}
+        out, seen = [], set()
+        for item in value:
+            skill = known.get(item["name"].strip().lower())
+            if skill is None:
+                raise serializers.ValidationError(f"Unknown skill: {item['name']}.")
+            if skill.pk in seen:
+                raise serializers.ValidationError(f"{skill.name} is listed twice.")
+            seen.add(skill.pk)
+            out.append({"skill": skill, "level": item["level"]})
+        return out
+
+    def validate_portfolio(self, value):
+        links = list(dict.fromkeys(v.strip() for v in value if v.strip()))
+        if not links:
+            raise serializers.ValidationError("Add at least one link to your work.")
+        if len(links) > self.MAX_LINKS:
+            raise serializers.ValidationError(f"Add at most {self.MAX_LINKS} links.")
+        return links
+
+    @transaction.atomic
+    def create(self, data):
+        user = User.objects.create_user(
+            username=data["username"], email=data["email"], password=data["password"],
+            first_name=data["first_name"], last_name=data["last_name"], phone=data["phone"],
+            role=User.Role.FREELANCER,
+        )
+        profile = FreelancerProfile.objects.create(user=user, tier=FreelancerProfile.Tier.APPLICANT,
+                                                   day_rate=data.get("day_rate"), location=data["location"])
+        UserSkill.objects.bulk_create(UserSkill(user=user, skill=s["skill"], level=s["level"], verified=False) for s in data["skills"])
+        PortfolioItem.objects.bulk_create(PortfolioItem(freelancer=profile, link=link) for link in data["portfolio"])
+        reviewers = User.objects.filter(role__in=(User.Role.MANAGER, User.Role.OWNER), status="active")
+        notify(reviewers, f"{user.get_full_name()} applied to join as a freelancer.", title="New freelancer application",
+               kind="freelancer_application", link=f"/manager/freelancers/{profile.pk}")
         return user

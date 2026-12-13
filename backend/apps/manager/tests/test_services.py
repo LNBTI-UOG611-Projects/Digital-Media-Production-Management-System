@@ -174,3 +174,36 @@ class JobBoardAndOpsServiceTests(EditCase):
         ops.approve_deliverable(v, "approve", "", self.manager)
         d.refresh_from_db()
         self.assertEqual((v.visibility, d.status), ("client_visible", "in_review"))
+
+
+class ApplicationMatchScoreTests(EditCase):
+    """A new job application gets the same match score the crew candidates list would give that person."""
+
+    def setUp(self):
+        super().setUp()
+        self.o = OpenRole.objects.create(project_role=self.role(self.large, "Photographer"), status="open")
+        self.fay = self.freelancer("fay")
+
+    def apply(self, **extra):
+        return JobApplication.objects.create(open_role=self.o, freelancer=self.fay.freelancer_profile, **extra)
+
+    def test_no_skill_no_rating_uses_the_defaults(self):
+        self.assertEqual(self.apply().match_score, 44)  # 100 * (0.55*0.3 + 0.45*0.6)
+
+    def test_skill_and_manager_rating_count(self):
+        self.skill(self.fay, "Photography", 4)
+        done = self.book(self.role(self.small, "Photographer"), self.fay, status="completed")
+        Rating.objects.create(assignment=done, rater=self.manager, rater_type="manager", overall=5)
+        self.assertEqual(self.apply().match_score, 89)  # 100 * (0.55*0.8 + 0.45*1.0)
+
+    def test_unverified_skill_counts_less(self):
+        self.skill(self.fay, "Photography", 4, verified=False)
+        self.assertEqual(self.apply().match_score, 62)  # 100 * (0.55*0.64 + 0.45*0.6) = 62.2
+
+    def test_given_score_is_kept_and_not_recomputed_on_save(self):
+        a = self.apply(match_score=12)
+        self.skill(self.fay, "Photography", 5)
+        a.status = "shortlisted"
+        a.save()
+        a.refresh_from_db()
+        self.assertEqual(a.match_score, 12)

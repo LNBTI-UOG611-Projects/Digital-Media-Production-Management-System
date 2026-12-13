@@ -1,4 +1,4 @@
-// Auth helpers: sign in, client registration and the saved session.
+// Auth helpers: sign in, client and freelancer sign-up, and the saved session.
 
 export type Role = "owner" | "manager" | "employee" | "freelancer" | "client";
 
@@ -59,26 +59,61 @@ export class RegisterError extends Error {
   }
 }
 
-// POST /api/auth/register/ creates a User (role "client"), a Client and a ClientContact.
-// It returns 201 on success, or 400 with { "<field>": ["message", ...] } for each bad field.
-export async function registerClient(input: RegisterInput): Promise<void> {
+// The first message in a DRF error value: "msg", ["msg"], or nested ones like [{ level: ["msg"] }].
+function firstMessage(val: unknown): string {
+  if (typeof val === "string") return val;
+  if (Array.isArray(val)) { for (const v of val) { const m = firstMessage(v); if (m) return m; } return ""; }
+  if (val && typeof val === "object") { for (const v of Object.values(val)) { const m = firstMessage(v); if (m) return m; } }
+  return "";
+}
+
+// POSTs a sign-up. 201 on success, or 400 with { "<field>": ["message", ...] } for each bad field.
+async function postSignUp(path: string, body: unknown): Promise<void> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/auth/register/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    res = await fetch(`${API_URL}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch {
     throw new Error("Cannot reach the server. Please try again later.");
   }
   if (res.status === 400) {
-    const body: Record<string, string[] | string> = await res.json().catch(() => ({}));
+    const data: Record<string, unknown> = await res.json().catch(() => ({}));
     const fields: Record<string, string> = {};
-    for (const [k, val] of Object.entries(body)) fields[k] = Array.isArray(val) ? val[0] : String(val);
+    for (const [k, val] of Object.entries(data)) fields[k] = firstMessage(val) || "This value is not valid.";
     throw new RegisterError("Please fix the highlighted fields.", fields);
   }
   if (!res.ok) throw new Error("Something went wrong. Please try again.");
+}
+
+// POST /api/auth/register/ creates a User (role "client"), a Client and a ClientContact.
+export function registerClient(input: RegisterInput): Promise<void> {
+  return postSignUp("/auth/register/", input);
+}
+
+// ---- Freelancer sign-up -----------------------------------------------------
+
+export type FreelancerSignUpInput = {
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  username: string;
+  password: string;
+  location: string;
+  day_rate: string | null; // LKR per day, optional
+  skills: { name: string; level: number }[]; // level 1-5, self-rated; managers verify later
+  portfolio: string[]; // links to their work, at least one
+};
+
+// GET /api/auth/register/freelancer/ lists the skills a freelancer can choose from.
+export async function freelancerSkills(): Promise<string[]> {
+  const res = await fetch(`${API_URL}/auth/register/freelancer/`);
+  if (!res.ok) throw new Error("Could not load the list of skills.");
+  return ((await res.json()) as { skills: string[] }).skills;
+}
+
+// POST /api/auth/register/freelancer/ creates an applicant: they can sign in, but managers vet them before booking.
+export function registerFreelancer(input: FreelancerSignUpInput): Promise<void> {
+  return postSignUp("/auth/register/freelancer/", input);
 }
 
 // Temporary storage. Can be replaced with httpOnly cookies later.
