@@ -37,6 +37,7 @@ export const navConfig: Record<Role, NavSection[]> = {
       title: "People and system",
       items: [
         { id: "users", label: "Users", path: "/owner/users", icon: "Users" },
+        { id: "freelancers", label: "Freelancers", path: "/owner/freelancers", icon: "Handshake" },
         { id: "blacklisted", label: "Blacklisted freelancers", path: "/owner/freelancers/blacklisted", icon: "UserX" },
         { id: "audit-log", label: "Audit log", path: "/owner/audit-log", icon: "ScrollText" },
       ],

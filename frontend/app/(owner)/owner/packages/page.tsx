@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import AddOnForm from "@/components/owner/catalogue/AddOnForm";
 import AddOnTable from "@/components/owner/catalogue/AddOnTable";
 import PackageCard from "@/components/owner/catalogue/PackageCard";
@@ -12,14 +12,31 @@ import { formatLkr } from "@/components/owner/format";
 import Modal from "@/components/shared/Modal";
 import { EmptyNote, PageError, PageLoading } from "@/components/shared/PageStatus";
 import { Button } from "@/components/ui/Button";
-import { ApiError, apiDelete, apiPatch } from "@/lib/api";
-import type { AddOn, Package, ServiceType, ServiceTypeOption } from "@/lib/types/catalogue";
+import { ApiError, apiDelete, apiPatch, apiPost } from "@/lib/api";
+import { catalogueStatus, type AddOn, type CatalogueStatus, type Package, type ServiceType, type ServiceTypeOption } from "@/lib/types/catalogue";
 import { useApi } from "@/lib/useApi";
 
 type Tab = "packages" | "addons";
 type Target = { kind: "package"; item: Package } | { kind: "addon"; item: AddOn };
 type Editing = { kind: "package"; item?: Package } | { kind: "addon"; item?: AddOn } | null;
 type Notice = { tone: "success" | "error"; text: string } | null;
+type StatusFilter = CatalogueStatus | "all";
+
+const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
+  { id: "active", label: "Active" },
+  { id: "archived", label: "Archived" },
+  { id: "deleted", label: "Deleted" },
+  { id: "all", label: "All" },
+];
+const STATUS_ORDER: Record<CatalogueStatus, number> = { active: 0, archived: 1, deleted: 2 };
+type Item = { name: string; description: string; is_active: boolean; deleted_at: string | null };
+
+/** How many items fall under each status filter. */
+function countByStatus(items: Item[]): Record<StatusFilter, number> {
+  const counts = { active: 0, archived: 0, deleted: 0, all: items.length };
+  for (const x of items) counts[catalogueStatus(x)] += 1;
+  return counts;
+}
 
 const PATH = { package: "/packages/", addon: "/addons/" } as const;
 
@@ -34,7 +51,7 @@ export default function PackagesPage() {
 
   const [tab, setTab] = useState<Tab>("packages");
   const [service, setService] = useState<ServiceType | "all">("all");
-  const [showArchived, setShowArchived] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<Target | null>(null);
@@ -45,21 +62,48 @@ export default function PackagesPage() {
   const addonList = addons.state.status === "ready" ? addons.state.data : [];
   const serviceList = services.state.status === "ready" ? services.state.data : [];
 
+  // Filtering happens in two steps: search (and service, for packages) first, then status. The status
+  // chips show counts after the first step, so each number is exactly what clicking that chip will show.
   const term = search.trim().toLowerCase();
-  const matches = (x: { name: string; description: string; is_active: boolean }) =>
-    (showArchived || x.is_active) &&
-    (!term || x.name.toLowerCase().includes(term) || x.description.toLowerCase().includes(term));
+  const matchesSearch = (x: Item) =>
+    !term || x.name.toLowerCase().includes(term) || x.description.toLowerCase().includes(term);
+  const matchesStatus = (x: Item) => statusFilter === "all" || catalogueStatus(x) === statusFilter;
+  const byStatus = (a: Item, b: Item) => STATUS_ORDER[catalogueStatus(a)] - STATUS_ORDER[catalogueStatus(b)];
+
+  const searchedPackages = pkgList.filter((p) => (service === "all" || p.service_type === service) && matchesSearch(p));
+  const searchedAddons = addonList.filter(matchesSearch);
+  const statusCounts = countByStatus(tab === "packages" ? searchedPackages : searchedAddons);
 
   const groups = serviceList
     .filter((s) => service === "all" || s.value === service)
-    .map((s) => ({
-      ...s,
-      items: pkgList
-        .filter((p) => p.service_type === s.value && matches(p))
-        .sort((a, b) => Number(a.base_price) - Number(b.base_price)),
-      activeCount: pkgList.filter((p) => p.service_type === s.value && p.is_active).length,
-    }));
-  const visibleAddons = addonList.filter(matches).sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name));
+    .map((s) => {
+      const live = pkgList.filter((p) => p.service_type === s.value && catalogueStatus(p) === "active");
+      return {
+        ...s,
+        items: searchedPackages
+          .filter((p) => p.service_type === s.value && matchesStatus(p))
+          .sort((a, b) => byStatus(a, b) || Number(a.base_price) - Number(b.base_price) || a.name.localeCompare(b.name)),
+        activeCount: live.length,
+        from: live.length ? Math.min(...live.map((p) => Number(p.base_price))) : null,
+      };
+    });
+  const visibleAddons = searchedAddons.filter(matchesStatus).sort((a, b) => byStatus(a, b) || a.name.localeCompare(b.name));
+
+  const filtered = term !== "" || (tab === "packages" && service !== "all");
+  function clearFilters() {
+    setSearch("");
+    setService("all");
+  }
+  const STATUS_WORD: Record<StatusFilter, string> = { active: "active", archived: "archived", deleted: "deleted", all: "" };
+  function emptyText(kind: "packages" | "add-ons") {
+    const what = `${STATUS_WORD[statusFilter]} ${kind}`.trim();
+    if (filtered) return `No ${what} match your filters.`;
+    if (statusFilter === "deleted") return `No deleted ${kind}. Anything you delete is kept here so you can restore it.`;
+    if (statusFilter === "archived") return `No archived ${kind}.`;
+    return kind === "packages"
+      ? "No packages yet. Add your first package to start quoting."
+      : "No add-ons yet. Add extras such as drone footage or rush delivery.";
+  }
 
   for (const s of [packages.state, addons.state, services.state]) {
     if (s.status === "loading") return <PageLoading label="Loading packages and pricing" />;
@@ -68,9 +112,11 @@ export default function PackagesPage() {
     if (s.status === "error") return <PageError error={s.error} onRetry={retry} />;
   }
 
-  const activePackages = pkgList.filter((p) => p.is_active);
-  const activeAddons = addonList.filter((a) => a.is_active);
-  const archivedCount = pkgList.length - activePackages.length + addonList.length - activeAddons.length;
+  const activePackages = pkgList.filter((p) => catalogueStatus(p) === "active");
+  const activeAddons = addonList.filter((a) => catalogueStatus(a) === "active");
+  const allItems = [...pkgList, ...addonList];
+  const archivedCount = allItems.filter((x) => catalogueStatus(x) === "archived").length;
+  const deletedCount = allItems.filter((x) => catalogueStatus(x) === "deleted").length;
   const servicesCovered = new Set(activePackages.map((p) => p.service_type)).size;
   const cheapest = activePackages.length ? Math.min(...activePackages.map((p) => Number(p.base_price))) : null;
 
@@ -109,13 +155,32 @@ export default function PackagesPage() {
     setNotice(null);
     try {
       await apiDelete(`${PATH[kind]}${item.id}/`);
-      if (kind === "package") packages.setData((list) => list.filter((p) => p.id !== item.id));
-      else addons.setData((list) => list.filter((a) => a.id !== item.id));
-      setNotice({ tone: "success", text: `Deleted "${item.name}".` });
+      // The server keeps the row and marks it deleted; mirror that so it shows under "Deleted".
+      const mark = <T extends Package | AddOn>(x: T): T =>
+        x.id === item.id ? { ...x, is_active: false, deleted_at: new Date().toISOString() } : x;
+      if (kind === "package") packages.setData((list) => list.map(mark));
+      else addons.setData((list) => list.map(mark));
+      setNotice({ tone: "success", text: `Deleted "${item.name}". You can find it under Deleted and restore it from there.` });
     } catch (err) {
       setNotice({ tone: "error", text: err instanceof ApiError ? err.message : "Something went wrong. Please try again." });
     } finally {
       setDeleting(null);
+      setBusyKey(null);
+    }
+  }
+
+  async function restoreDeleted(target: Target) {
+    const { kind, item } = target;
+    setBusyKey(`${kind}-${item.id}`);
+    setNotice(null);
+    try {
+      const restored = await apiPost<Package & AddOn>(`${PATH[kind]}${item.id}/restore/`, {});
+      if (kind === "package") packages.setData((list) => upsert(list, restored));
+      else addons.setData((list) => upsert(list, restored));
+      setNotice({ tone: "success", text: `Restored "${item.name}". It is active again and can be added to quotations.` });
+    } catch (err) {
+      setNotice({ tone: "error", text: err instanceof ApiError ? err.message : "Something went wrong. Please try again." });
+    } finally {
       setBusyKey(null);
     }
   }
@@ -145,7 +210,11 @@ export default function PackagesPage() {
         <KpiCard label="Active packages" value={`${activePackages.length}`} note={`Across ${servicesCovered} service${servicesCovered === 1 ? "" : "s"}`} />
         <KpiCard label="Active add-ons" value={`${activeAddons.length}`} note="Extras for any package" />
         <KpiCard label="Packages start from" value={cheapest === null ? "None yet" : formatLkr(cheapest)} note="Lowest active base price" />
-        <KpiCard label="Archived" value={`${archivedCount}`} note="Kept on old quotations only" />
+        <KpiCard
+          label="Archived and deleted"
+          value={`${archivedCount + deletedCount}`}
+          note={`${archivedCount} archived, ${deletedCount} deleted`}
+        />
       </section>
 
       <div className="rounded-lg border border-line bg-white">
@@ -198,15 +267,31 @@ export default function PackagesPage() {
               </select>
             </label>
           )}
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-              className="h-4 w-4 accent-burgundy"
-            />
-            Show archived
-          </label>
+          {filtered && (
+            <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 text-sm font-semibold text-burgundy hover:underline">
+              <X size={14} aria-hidden="true" /> Clear filters
+            </button>
+          )}
+        </div>
+
+        <div role="group" aria-label="Show by status" className="flex flex-wrap gap-2 border-t border-line px-4 py-3">
+          {STATUS_FILTERS.map((f) => {
+            const on = statusFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setStatusFilter(f.id)}
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-burgundy ${
+                  on ? "border-burgundy bg-burgundy text-white" : "border-line bg-white text-charcoal hover:border-burgundy/50"
+                }`}
+              >
+                {f.label}
+                <span className={`rounded-full px-1.5 text-xs ${on ? "bg-white/20" : "bg-ivory text-muted"}`}>{statusCounts[f.id]}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -225,21 +310,18 @@ export default function PackagesPage() {
       {tab === "packages" ? (
         <div id="panel-packages" role="tabpanel" aria-labelledby="tab-packages" className="space-y-8">
           {groups.every((g) => g.items.length === 0) ? (
-            <EmptyNote>
-              {term || service !== "all" ? "No packages match your filters." : "No packages yet. Add your first package to start quoting."}
-            </EmptyNote>
+            <EmptyNote>{emptyText("packages")}</EmptyNote>
           ) : (
             groups
               .filter((g) => g.items.length > 0)
               .map((g) => {
-                const prices = g.items.filter((p) => p.is_active).map((p) => Number(p.base_price));
                 return (
                   <section key={g.value} aria-labelledby={`svc-${g.value}`}>
                     <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                       <h2 id={`svc-${g.value}`} className="font-display text-xl text-burgundy">{g.label}</h2>
                       <p className="text-sm text-muted">
                         {g.activeCount} active package{g.activeCount === 1 ? "" : "s"}
-                        {prices.length > 0 && `, from ${formatLkr(Math.min(...prices))}`}
+                        {g.from !== null && `, from ${formatLkr(g.from)}`}
                       </p>
                     </div>
                     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -251,6 +333,7 @@ export default function PackagesPage() {
                           onEdit={() => setEditing({ kind: "package", item: p })}
                           onToggleActive={() => toggleActive({ kind: "package", item: p })}
                           onDelete={() => setDeleting({ kind: "package", item: p })}
+                          onRestoreDeleted={() => restoreDeleted({ kind: "package", item: p })}
                         />
                       ))}
                     </ul>
@@ -262,7 +345,7 @@ export default function PackagesPage() {
       ) : (
         <div id="panel-addons" role="tabpanel" aria-labelledby="tab-addons">
           {visibleAddons.length === 0 ? (
-            <EmptyNote>{term ? "No add-ons match your search." : "No add-ons yet. Add extras such as drone footage or rush delivery."}</EmptyNote>
+            <EmptyNote>{emptyText("add-ons")}</EmptyNote>
           ) : (
             <AddOnTable
               addons={visibleAddons}
@@ -270,6 +353,7 @@ export default function PackagesPage() {
               onEdit={(a) => setEditing({ kind: "addon", item: a })}
               onToggleActive={(a) => toggleActive({ kind: "addon", item: a })}
               onDelete={(a) => setDeleting({ kind: "addon", item: a })}
+              onRestoreDeleted={(a) => restoreDeleted({ kind: "addon", item: a })}
             />
           )}
         </div>
@@ -303,12 +387,13 @@ export default function PackagesPage() {
         )}
       </Modal>
 
-      <Modal open={deleting !== null} onClose={() => setDeleting(null)} title="Delete for good?" size="narrow">
+      <Modal open={deleting !== null} onClose={() => setDeleting(null)} title="Delete this item?" size="narrow">
         {deleting && (
           <>
             <p>
-              &ldquo;{deleting.item.name}&rdquo; will be removed permanently. It isn&rsquo;t on any quotation, so nothing
-              else changes.
+              &ldquo;{deleting.item.name}&rdquo; will leave the price list and can&rsquo;t be added to new quotations.
+              {deleting.item.usage_count > 0 && " Quotations that already include it keep it."} It moves to{" "}
+              <strong>Deleted</strong>, where you can still see it and restore it.
             </p>
             <div className="mt-6 flex flex-wrap justify-end gap-3">
               <button type="button" className={secondaryButton} onClick={() => setDeleting(null)}>Keep it</button>

@@ -31,6 +31,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health),
     path("api/auth/", include("apps.accounts.urls")),
+    path("api/owner/freelancers/", include("apps.freelancers.owner_urls")),  # owner: tiers, blacklist, reinstate
+    path("api/owner/projects/", include("apps.projects.owner_urls")),  # owner: projects and costing
     path("api/owner/", include("apps.reports.urls")),
     path("api/freelancer/", include("apps.freelancers.urls")),
     path("api/", include("apps.sales.urls")),

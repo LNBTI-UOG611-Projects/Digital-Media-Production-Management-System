@@ -31,6 +31,9 @@ class Assignment(TimeStampedModel):
                 errors.setdefault("user", []).append("Freelancers can only work on large projects.")
             elif not any(k in rt for k in FREELANCER_OK):
                 errors.setdefault("user", []).append("Freelancers can only fill photography or videography roles.")
+            tier = getattr(getattr(user, "freelancer_profile", None), "tier", None)
+            if tier in ("suspended", "blacklisted"):
+                errors.setdefault("user", []).append(f"This freelancer is {tier} and cannot be booked.")
         if user.status != "active":
             errors.setdefault("user", []).append(f"This person is {user.status} and cannot be assigned.")
         if self.from_time and self.to_time:

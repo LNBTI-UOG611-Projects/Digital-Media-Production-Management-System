@@ -63,12 +63,19 @@ const MESSAGES: Record<number, string> = {
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
+/** The first message in a DRF error value: "text", ["text"], or nested {field: ["text"]} from a nested serializer. */
+function firstMessage(val: unknown): string {
+  if (Array.isArray(val)) return val.length ? firstMessage(val[0]) : "";
+  if (val && typeof val === "object") return firstMessage(Object.values(val)[0]);
+  return String(val);
+}
+
 /** Turn an error body into a message and per-field messages. DRF sends {detail} or {field: [messages]}. */
 async function readError(res: Response): Promise<ApiError> {
   const body: Record<string, unknown> = await res.json().catch(() => ({}));
   const fields: Record<string, string> = {};
   for (const [key, val] of Object.entries(body)) {
-    if (key !== "detail") fields[key] = Array.isArray(val) ? String(val[0]) : String(val);
+    if (key !== "detail") fields[key] = firstMessage(val);
   }
   const detail = typeof body.detail === "string" ? body.detail : undefined;
   const message =

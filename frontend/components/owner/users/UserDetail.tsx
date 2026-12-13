@@ -39,7 +39,7 @@ export default function UserDetail() {
   if (user.state.status !== "ready" || roles.state.status !== "ready") return null;
   const u = user.state.data;
   const active = u.status === "active";
-  const blockedTier = u.status === "suspended" || u.status === "blacklisted";
+  const blockedTier = u.tier === "suspended" || u.tier === "blacklisted";
 
   function applied(saved: ManagedUser, message: string) {
     user.setData(() => saved);
@@ -109,8 +109,14 @@ export default function UserDetail() {
             <h2 id="access-h" className="mb-2 font-display text-lg text-burgundy">Sign-in</h2>
             {u.tier && <p className="mb-2 text-sm">Freelancer tier: <span className="font-semibold capitalize">{u.tier}</span></p>}
             <p className="text-sm text-muted">
-              {active ? "This account can sign in." : blockedTier ? `This freelancer is ${u.status}. Change that on the freelancer pages.` : "This account cannot sign in."}
+              {active ? "This account can sign in." : "This account cannot sign in."}
+              {blockedTier && ` They are ${u.tier}, so they cannot take work.`}
             </p>
+            {u.role === "freelancer" && (
+              <Link href="/owner/freelancers" className="mt-2 inline-block text-sm font-semibold text-burgundy underline-offset-2 hover:underline">
+                Manage tier, suspension and blacklisting
+              </Link>
+            )}
             <div className="mt-4 flex flex-col gap-2">
               <button type="button" className={`${secondaryButton} justify-center`} onClick={() => setDialog("password")}>
                 <KeyRound size={16} aria-hidden="true" /> Set a new password

@@ -101,6 +101,11 @@ type Props = {
 type NavProps = { sections: NavSection[]; home: string; compact: boolean; onNavigate: () => void };
 
 function NavSections({ sections, home, compact, onNavigate, pathname }: NavProps & { pathname: string }) {
+  // Highlight only the most specific match, e.g. "Blacklisted freelancers" and not also "Freelancers".
+  const current = sections
+    .flatMap((s) => s.items)
+    .filter((item) => isActive(pathname, item, home))
+    .reduce<NavItem | null>((best, item) => (!best || item.path.length > best.path.length ? item : best), null);
   return sections.map((section, i) => (
     <div key={section.title} className={i > 0 ? "mt-4" : ""}>
       {compact ? (
@@ -113,7 +118,7 @@ function NavSections({ sections, home, compact, onNavigate, pathname }: NavProps
           <NavLink
             key={item.id}
             item={item}
-            active={isActive(pathname, item, home)}
+            active={item.id === current?.id}
             compact={compact}
             onNavigate={onNavigate}
           />

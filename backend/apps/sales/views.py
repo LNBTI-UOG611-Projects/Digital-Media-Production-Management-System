@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, F, Prefetch, Q
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from apps.reports import audit
 from core.permissions import IsOwner, IsOwnerOrManager
 
-from apps.clients.models import ClientContact
+from apps.clients.models import Client, ClientContact
 from apps.notifications.models import Notification
 from apps.projects.models import Project
 from apps.reports.models import AuditLog
@@ -18,7 +18,7 @@ from apps.reports.models import AuditLog
 from .models import AddOn, Enquiry, Package, Quotation, QuotationItem
 from .serializers import (EDITABLE, AddOnSerializer, EnquirySerializer, EnquiryStatusSerializer,
                           InfoRequestSerializer, PackageSerializer, QuotationSerializer, QuotationWriteSerializer,
-                          discount_percent, DEFAULT_VALID_DAYS)
+                          StaffEnquirySerializer, discount_percent, DEFAULT_VALID_DAYS)
 
 TRUE = ("1", "true", "yes")
 
@@ -26,10 +26,13 @@ TRUE = ("1", "true", "yes")
 class _CatalogueViewSet(viewsets.ModelViewSet):
     """Owner manages the catalogue; the manager may only read it.
 
-    GET    list      ?active=true|false  ?search=<text>
+    GET    list      ?status=active|archived|deleted  ?active=true|false  ?search=<text>
+                     Without a filter every item is listed, deleted ones last with deleted_at set.
     POST   create
-    PATCH  update    (PUT is not offered; send only the fields that change)
-    DELETE destroy   409 if a quotation already uses the item: archive it instead (PATCH is_active=false)
+    PATCH  update    (PUT is not offered; send only the fields that change). Refused for a deleted item.
+    DELETE destroy   Marks the item deleted (deleted_at, is_active=false); the row stays so it can be shown
+                     and restored, and quotations that already use it keep it.
+    POST   {id}/restore/   Brings a deleted item back as active.
     """
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     entity = ""
@@ -39,7 +42,15 @@ class _CatalogueViewSet(viewsets.ModelViewSet):
         return [IsOwnerOrManager()] if self.request.method in ("GET", "HEAD", "OPTIONS") else [IsOwner()]
 
     def get_queryset(self):
-        qs = self.queryset.annotate(usage_count=Count(self.usage_relation)).order_by("-is_active", *self.ordering)
+        qs = (self.queryset.annotate(usage_count=Count(self.usage_relation))
+              .order_by(F("deleted_at").desc(nulls_first=True), "-is_active", *self.ordering))
+        state = self.request.query_params.get("status", "").strip().lower()
+        if state == "active":
+            qs = qs.filter(is_active=True, deleted_at__isnull=True)
+        elif state == "archived":
+            qs = qs.filter(is_active=False, deleted_at__isnull=True)
+        elif state == "deleted":
+            qs = qs.filter(deleted_at__isnull=False)
         active = self.request.query_params.get("active")
         if active is not None:
             qs = qs.filter(is_active=active.lower() in TRUE)
@@ -65,16 +76,28 @@ class _CatalogueViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         obj = self.get_object()
-        if obj.usage_count:
-            return Response(
-                {"detail": f"This {self.entity} is used on {obj.usage_count} quotation line"
-                           f"{'s' if obj.usage_count != 1 else ''}, so it cannot be deleted. Archive it instead."},
-                status=status.HTTP_409_CONFLICT,
-            )
-        label = self._label(obj)
-        obj.delete()
-        audit.record(request.user, f"deleted {label}", self.entity)
+        if obj.deleted_at is None:
+            obj.deleted_at = timezone.now()
+            obj.is_active = False
+            obj.save(update_fields=["deleted_at", "is_active", "updated_at"])
+            audit.record(request.user, f"deleted {self._label(obj)}", self.entity)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        obj = self.get_object()
+        if obj.deleted_at is None:
+            return Response({"detail": f"This {self.entity} is not deleted."}, status=status.HTTP_409_CONFLICT)
+        clash = (type(obj).objects.filter(name__iexact=obj.name, deleted_at__isnull=True).exclude(pk=obj.pk).first())
+        if clash:
+            return Response({"detail": f"Another {self.entity} is already called \"{clash.name}\". "
+                                       f"Rename that one first, then restore this."},
+                            status=status.HTTP_409_CONFLICT)
+        obj.deleted_at = None
+        obj.is_active = True
+        obj.save(update_fields=["deleted_at", "is_active", "updated_at"])
+        audit.record(request.user, f"restored deleted {self._label(obj)}", self.entity)
+        return Response(self.get_serializer(self.get_queryset().get(pk=obj.pk)).data)
 
 
 class PackageViewSet(_CatalogueViewSet):
@@ -103,7 +126,7 @@ def service_types(request):
     return Response([{"value": v, "label": label} for v, label in Package.ServiceType.choices])
 
 
-class EnquiryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
+class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
                      viewsets.GenericViewSet):
     """Enquiry review. The owner acts on enquiries; the manager may only read them.
 
@@ -111,6 +134,9 @@ class EnquiryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Up
     GET   /api/enquiries/counts/          how many enquiries are in each status
     GET   /api/enquiries/{id}/            one enquiry, with its quotations, matching packages, other work that day
                                           and its history
+    POST  /api/enquiries/                 {client | new_client:{...}, service_type, event_date, budget, details}
+                                          a request taken by phone or in person; starts in review, ready to quote
+    GET   /api/enquiries/clients/         every client, for choosing one when adding an enquiry
     PATCH /api/enquiries/{id}/            {internal_note}
     PATCH /api/enquiries/{id}/status/     {status, reason}  start review, decline (reason required) or reopen
     POST  /api/enquiries/{id}/request-info/ {message}       ask the client a question; they are notified
@@ -181,7 +207,25 @@ class EnquiryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Up
         counts["all"] = sum(rows.values())
         return Response(counts)
 
+    @action(detail=False)
+    def clients(self, request):
+        out = []
+        for c in Client.objects.prefetch_related(Prefetch("contacts", ClientContact.objects.select_related("user").order_by("id"))):
+            contact = next(iter(c.contacts.all()), None)
+            person = (contact.user.get_full_name() or contact.user.username) if contact else ""
+            out.append({"id": c.pk, "name": c.company_name or person or f"Client #{c.pk}", "type": c.client_type,
+                        "contact": person, "email": contact.user.email if contact else ""})
+        return Response(sorted(out, key=lambda r: r["name"].lower()))
+
     # ---- writes (owner only)
+
+    def create(self, request, *args, **kwargs):
+        s = StaffEnquirySerializer(data=request.data, context={"request": request})
+        s.is_valid(raise_exception=True)
+        enquiry = s.save()
+        self._log(enquiry, "added (taken by staff)")
+        enquiry = self.get_queryset().get(pk=enquiry.pk)
+        return Response(self.get_serializer(enquiry).data, status=status.HTTP_201_CREATED)
 
     def _log(self, enquiry, text):
         audit.record(self.request.user, f"{text} enquiry #{enquiry.pk}: {enquiry.service_type} for {enquiry.client}",
