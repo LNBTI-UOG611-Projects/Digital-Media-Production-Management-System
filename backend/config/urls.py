@@ -36,4 +36,7 @@ urlpatterns = [
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema")),
     path("api/", include("apps.reports.urls")),  # /api/manager/dashboard/ and /api/owner/dashboard/
     path("api/manager/", include("apps.manager.urls")),
+    path("api/public/", include("apps.public.urls")),  # public website (Member 1)
+    path("api/client/", include("apps.clients.urls")),  # client portal (Member 1)
+    path("api/", include("apps.employees.urls")),  # employee portal (Member 1): tasks, schedule, leave, ...
 ]
