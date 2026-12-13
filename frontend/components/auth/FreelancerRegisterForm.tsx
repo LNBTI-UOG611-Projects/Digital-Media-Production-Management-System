@@ -6,7 +6,14 @@ import { RegisterError, freelancerSkills, registerFreelancer } from "@/lib/auth"
 import { Field, FormAlert, PHONE_RE, PasswordFields, SignUpDone, SubmitButton, TermsCheckbox, accountErrors, fieldProps, inputClass } from "./formParts";
 
 const MAX_SKILLS = 8;
+const MAX_SKILL_NAME = 50;
 const MAX_LINKS = 5;
+// We only take on photographers and videographers; each maps to the skill of the same trade.
+const ROLES = [
+  { skill: "Photography", label: "Photographer", icon: "📷" },
+  { skill: "Videography", label: "Videographer", icon: "🎥" },
+];
+const isRole = (name: string) => ROLES.some((r) => r.skill === name);
 const LEVELS = ["Beginner", "Developing", "Capable", "Strong", "Expert"];
 
 type Values = {
@@ -45,7 +52,7 @@ function validateStep2(v: Values): Errors {
   const e: Errors = {};
   if (!v.agree) e.agree = "Please accept the terms to continue.";
   if (v.day_rate && !(Number(v.day_rate) >= 0)) e.day_rate = "Enter a day rate of 0 or more, or leave it empty.";
-  if (!Object.keys(v.skills).length) e.skills = "Choose at least one skill.";
+  if (!Object.keys(v.skills).some(isRole)) e.skills = "Say whether you work as a photographer, a videographer or both.";
   const links = v.portfolio.map((l) => l.trim()).filter(Boolean);
   if (!links.length) e.portfolio = "Add at least one link to your work.";
   else if (links.some((l) => !isUrl(l))) e.portfolio = "Each link must start with http:// or https://.";
@@ -94,16 +101,19 @@ export default function FreelancerRegisterForm() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
-  const [skillList, setSkillList] = useState<string[] | null>(null);
-  const [skillsError, setSkillsError] = useState("");
+  // Known skills are only suggestions: a freelancer can type any skill in. If they fail to load, typing still works.
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [newSkill, setNewSkill] = useState("");
 
   useEffect(() => {
-    freelancerSkills().then(setSkillList).catch((e: Error) => setSkillsError(e.message));
+    freelancerSkills().then((list) => setSuggestions(list.filter((s) => !isRole(s)))).catch(() => {});
   }, []);
 
   const set = <K extends keyof Values>(k: K, val: Values[K]) => setV((p) => ({ ...p, [k]: val }));
   const props = (k: keyof Values) => fieldProps(k, errors[k]);
   const chosen = Object.keys(v.skills);
+  const full = chosen.length >= MAX_SKILLS;
+  const others = chosen.filter((s) => !isRole(s));
 
   function toggleSkill(name: string) {
     setV((p) => {
@@ -112,6 +122,16 @@ export default function FreelancerRegisterForm() {
       else if (Object.keys(skills).length < MAX_SKILLS) skills[name] = 3;
       return { ...p, skills };
     });
+  }
+
+  function addSkill() {
+    const typed = newSkill.split(/\s+/).filter(Boolean).join(" ").slice(0, MAX_SKILL_NAME);
+    if (!typed || full) return;
+    // Reuse the known spelling ("drone operation" -> "Drone Operation") and ignore one already chosen.
+    const known = [...ROLES.map((r) => r.skill), ...suggestions].find((s) => s.toLowerCase() === typed.toLowerCase());
+    const name = known ?? typed;
+    if (!chosen.some((s) => s.toLowerCase() === name.toLowerCase())) toggleSkill(name);
+    setNewSkill("");
   }
 
   const setLink = (i: number, val: string) => set("portfolio", v.portfolio.map((l, j) => (j === i ? val : l)));
@@ -209,36 +229,68 @@ export default function FreelancerRegisterForm() {
 
       {step === 2 && (
         <>
-          <Section title="Your skills" note={`Choose up to ${MAX_SKILLS} and rate yourself honestly. Our managers verify skills before booking.`}>
+          <Section title="What you do" note="We work with photographers and videographers. Choose one or both.">
             <fieldset aria-describedby={errors.skills ? "skills-error" : undefined}>
-              <legend className="sr-only">Skills</legend>
-              {!skillList && !skillsError && <p className="text-sm text-muted">Loading skills…</p>}
-              {skillsError && <p className="text-sm text-burgundy">{skillsError} Refresh the page to try again.</p>}
-              {skillList && (
-                <div className="flex flex-wrap gap-2">
-                  {skillList.map((name) => {
-                    const on = name in v.skills;
-                    const full = !on && chosen.length >= MAX_SKILLS;
-                    return (
-                      <label key={name}
-                        className={`flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-peach ${
-                          on ? "border-burgundy bg-peach/30 text-burgundy" : "border-line bg-white text-charcoal"} ${full ? "cursor-not-allowed opacity-50" : ""}`}>
-                        <input type="checkbox" className="sr-only" checked={on} disabled={full} onChange={() => toggleSkill(name)} />
-                        {on && <span aria-hidden="true">✓</span>}
-                        {name}
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
+              <legend className="sr-only">Photographer or videographer</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {ROLES.map(({ skill, label, icon }) => {
+                  const on = skill in v.skills;
+                  const blocked = !on && full;
+                  return (
+                    <label key={skill}
+                      className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 font-semibold focus-within:ring-2 focus-within:ring-peach ${
+                        on ? "border-burgundy bg-peach/30 text-burgundy" : "border-line bg-white text-charcoal"} ${blocked ? "cursor-not-allowed opacity-50" : ""}`}>
+                      <input type="checkbox" className="sr-only" checked={on} disabled={blocked} onChange={() => toggleSkill(skill)} />
+                      <span aria-hidden="true" className="text-xl">{icon}</span>
+                      <span className="flex-1">{label}</span>
+                      {on && <span aria-hidden="true">✓</span>}
+                    </label>
+                  );
+                })}
+              </div>
               {errors.skills && <p id="skills-error" className="mt-2 text-sm text-burgundy">{errors.skills}</p>}
             </fieldset>
+          </Section>
+
+          <Section title="Your skills" note={`Type in what you are good at, such as wedding shoots, drone work or editing. Up to ${MAX_SKILLS} skills in all, including the above.`}>
+            <div className="flex gap-2">
+              <label htmlFor="new-skill" className="sr-only">Add a skill</label>
+              <input id="new-skill" list="skill-suggestions" value={newSkill} maxLength={MAX_SKILL_NAME} disabled={full}
+                onChange={(e) => setNewSkill(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSkill(); } }}
+                placeholder={full ? `You have ${MAX_SKILLS} skills` : "e.g. Wedding photography"}
+                className={`${inputClass} border-line focus:border-burgundy disabled:opacity-60`} />
+              <datalist id="skill-suggestions">
+                {suggestions.filter((s) => !(s in v.skills)).map((s) => <option key={s} value={s} />)}
+              </datalist>
+              <button type="button" onClick={addSkill} disabled={full || !newSkill.trim()}
+                className="shrink-0 rounded-2xl border border-line px-5 font-semibold text-burgundy hover:border-burgundy focus:outline-none focus-visible:ring-2 focus-visible:ring-peach disabled:opacity-50">
+                Add
+              </button>
+            </div>
+            {others.length > 0 && (
+              <ul className="flex flex-wrap gap-2" aria-label="Skills you added">
+                {others.map((name) => (
+                  <li key={name} className="flex items-center gap-2 rounded-full border border-burgundy bg-peach/30 py-1.5 pl-4 pr-2 text-sm font-medium text-burgundy">
+                    {name}
+                    <button type="button" onClick={() => toggleSkill(name)} aria-label={`Remove ${name}`}
+                      className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-peach">
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title="Rate yourself" note="Be honest. Our managers verify skills before booking.">
+            {chosen.length === 0 && <p className="text-sm text-muted">Choose what you do above, then rate each skill here.</p>}
             {chosen.length > 0 && (
               <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
-                {chosen.map((name) => (
+                {chosen.map((name, i) => (
                   <li key={name} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-                    <label htmlFor={`level-${name}`} className="text-sm font-semibold text-charcoal">{name}</label>
-                    <select id={`level-${name}`} value={v.skills[name]} onChange={(e) => set("skills", { ...v.skills, [name]: Number(e.target.value) })}
+                    <label htmlFor={`level-${i}`} className="text-sm font-semibold text-charcoal">{name}</label>
+                    <select id={`level-${i}`} value={v.skills[name]} onChange={(e) => set("skills", { ...v.skills, [name]: Number(e.target.value) })}
                       className="rounded-xl border border-line bg-white px-3 py-1.5 text-sm text-charcoal focus:border-burgundy focus:outline-none focus:ring-2 focus:ring-peach">
                       {LEVELS.map((label, i) => (<option key={label} value={i + 1}>{i + 1} · {label}</option>))}
                     </select>

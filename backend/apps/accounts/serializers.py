@@ -184,7 +184,8 @@ class FreelancerRegisterSerializer(NewAccountSerializer):
     and their portfolio links (unverified). Managers and the owner are told a new application is waiting.
     """
 
-    MAX_SKILLS, MAX_LINKS = 8, 5
+    MAX_SKILLS, MAX_LINKS, MAX_SKILL_NAME = 8, 5, 50
+    ROLE_SKILLS = ("Photography", "Videography")  # the only kinds of freelancer we take on
 
     phone = serializers.CharField(max_length=20)
     location = serializers.CharField(max_length=255)
@@ -205,20 +206,25 @@ class FreelancerRegisterSerializer(NewAccountSerializer):
         return value
 
     def validate_skills(self, value):
+        """Freelancers are photographers and/or videographers: one of ROLE_SKILLS is required. Other skills may be
+        typed in freely; a name we do not know yet becomes a new Skill when the account is created."""
         if not value:
             raise serializers.ValidationError("Choose at least one skill.")
         if len(value) > self.MAX_SKILLS:
             raise serializers.ValidationError(f"Choose at most {self.MAX_SKILLS} skills.")
-        known = {s.name.lower(): s for s in Skill.objects.all()}
+        known = {s.name.lower(): s.name for s in Skill.objects.all()}
         out, seen = [], set()
         for item in value:
-            skill = known.get(item["name"].strip().lower())
-            if skill is None:
-                raise serializers.ValidationError(f"Unknown skill: {item['name']}.")
-            if skill.pk in seen:
-                raise serializers.ValidationError(f"{skill.name} is listed twice.")
-            seen.add(skill.pk)
-            out.append({"skill": skill, "level": item["level"]})
+            name = " ".join(item["name"].split())[:self.MAX_SKILL_NAME]
+            if not name:
+                raise serializers.ValidationError("A skill name cannot be empty.")
+            name = known.get(name.lower(), name)
+            if name.lower() in seen:
+                raise serializers.ValidationError(f"{name} is listed twice.")
+            seen.add(name.lower())
+            out.append({"name": name, "level": item["level"]})
+        if not seen & {r.lower() for r in self.ROLE_SKILLS}:
+            raise serializers.ValidationError("Say whether you work as a photographer, a videographer or both.")
         return out
 
     def validate_portfolio(self, value):
@@ -238,7 +244,9 @@ class FreelancerRegisterSerializer(NewAccountSerializer):
         )
         profile = FreelancerProfile.objects.create(user=user, tier=FreelancerProfile.Tier.APPLICANT,
                                                    day_rate=data.get("day_rate"), location=data["location"])
-        UserSkill.objects.bulk_create(UserSkill(user=user, skill=s["skill"], level=s["level"], verified=False) for s in data["skills"])
+        UserSkill.objects.bulk_create(
+            UserSkill(user=user, skill=Skill.objects.get_or_create(name=s["name"])[0], level=s["level"], verified=False)
+            for s in data["skills"])
         PortfolioItem.objects.bulk_create(PortfolioItem(freelancer=profile, link=link) for link in data["portfolio"])
         reviewers = User.objects.filter(role__in=(User.Role.MANAGER, User.Role.OWNER), status="active")
         notify(reviewers, f"{user.get_full_name()} applied to join as a freelancer.", title="New freelancer application",

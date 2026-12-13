@@ -266,13 +266,23 @@ class FreelancerRegisterTests(TestCase):
         r = self.post(skills=[], portfolio=[], phone="", location=" ")
         self.assertEqual(r.status_code, 400)
         self.assertTrue({"skills", "portfolio", "phone", "location"} <= set(r.data))
-        r = self.post(skills=[{"name": "Juggling", "level": 3}])
+        r = self.post(skills=[{"name": "Drone Operation", "level": 3}])  # neither a photographer nor a videographer
+        self.assertIn("skills", r.data)
+        r = self.post(skills=[{"name": "Photography", "level": 3}, {"name": "  ", "level": 3}])
         self.assertIn("skills", r.data)
         r = self.post(skills=[{"name": "Photography", "level": 3}, {"name": "photography", "level": 5}])
         self.assertIn("skills", r.data)
         r = self.post(portfolio=["not a link"])
         self.assertIn("portfolio", r.data)
         self.assertFalse(User.objects.filter(username="kasun").exists())
+
+    def test_typed_in_skills_are_created_and_known_ones_reused(self):
+        from apps.accounts.models import Skill, UserSkill
+        r = self.post(skills=[{"name": "videography", "level": 3}, {"name": "  Wedding   films ", "level": 4}])
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(Skill.objects.filter(name__iexact="videography").count(), 1)
+        self.assertEqual(set(UserSkill.objects.filter(user__username="kasun").values_list("skill__name", "level")),
+                         {("Videography", 3), ("Wedding films", 4)})
 
     def test_day_rate_is_optional(self):
         self.assertEqual(self.post(day_rate=None).status_code, 201)
