@@ -1,8 +1,10 @@
+
 "use client";
 
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { Menu } from "lucide-react";
 import Sidebar from "@/components/shared/Sidebar/Sidebar";
+import NotificationBell from "@/components/shared/NotificationBell";
 import UserMenu from "@/components/shared/UserMenu";
 import { getSession } from "@/lib/api";
 import { ROLE_LABEL, navConfig } from "@/lib/nav-config";
@@ -12,7 +14,11 @@ const noSubscribe = () => () => {};
 
 /** The signed-in user's name from the saved session, or the fallback on the server and when signed out. */
 function useSessionName(fallback: string) {
-  return useSyncExternalStore(noSubscribe, () => getSession()?.name || fallback, () => fallback);
+  return useSyncExternalStore(
+    noSubscribe,
+    () => getSession()?.name || fallback,
+    () => fallback
+  );
 }
 
 type Props = {
@@ -25,7 +31,12 @@ type Props = {
 };
 
 /** The page frame for a signed-in role: sidebar on the left, header with the account menu on top. */
-export default function DashboardShell({ role, children, headerExtras, profileHref }: Props) {
+export default function DashboardShell({
+  role,
+  children,
+  headerExtras,
+  profileHref,
+}: Props) {
   const roleLabel = ROLE_LABEL[role];
   const userName = useSessionName(roleLabel);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -55,14 +66,25 @@ export default function DashboardShell({ role, children, headerExtras, profileHr
           >
             <Menu size={20} aria-hidden="true" />
           </button>
-          <p className="hidden font-display text-lg text-burgundy md:block">{roleLabel} workspace</p>
+
+          <p className="hidden font-display text-lg text-burgundy md:block">
+            {roleLabel} workspace
+          </p>
+
           <div className="flex items-center gap-2">
             {headerExtras}
-            <UserMenu name={userName} roleLabel={roleLabel} profileHref={profileHref} />
+            <NotificationBell />
+            <UserMenu
+              name={userName}
+              roleLabel={roleLabel}
+              profileHref={profileHref}
+            />
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 md:px-8 print:p-0">{children}</main>
+        <main className="flex-1 px-4 py-6 md:px-8 print:p-0">
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -1,17 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { Clock, Inbox, MessageCircleQuestion, Search, Sparkles, Trophy } from "lucide-react";
 import { inputClass } from "@/components/owner/catalogue/ui";
 import EnquiryDetail from "@/components/owner/enquiries/EnquiryDetail";
 import EnquiryList from "@/components/owner/enquiries/EnquiryList";
 import { OPEN_STATUSES, ago } from "@/components/owner/enquiries/format";
-import KpiCard from "@/components/owner/KpiCard";
 import { EmptyNote, PageError, PageLoading } from "@/components/shared/PageStatus";
 import type { Enquiry, EnquiryStatus } from "@/lib/types/enquiry";
 import { useApi } from "@/lib/useApi";
 
-type Filter = "open" | EnquiryStatus | "all";
+type Filter = "open" | "won" | EnquiryStatus | "all";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "open", label: "Needs action" },
@@ -24,7 +23,14 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
 ];
 
-const inFilter = (e: Enquiry, f: Filter) => f === "all" || (f === "open" ? OPEN_STATUSES.includes(e.status) : e.status === f);
+const WON: EnquiryStatus[] = ["quoted", "accepted"];
+
+function inFilter(e: Enquiry, f: Filter) {
+  if (f === "all") return true;
+  if (f === "open") return OPEN_STATUSES.includes(e.status);
+  if (f === "won") return WON.includes(e.status); // the "Quoted or accepted" tile
+  return e.status === f;
+}
 
 export default function EnquiriesPage() {
   const { state, retry, setData } = useApi<Enquiry[]>("/enquiries/");
@@ -55,12 +61,27 @@ export default function EnquiriesPage() {
 
   const count = (f: Filter) => all.filter((e) => inFilter(e, f)).length;
   const oldestNew = all.filter((e) => e.status === "new").sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
-  const won = count("quoted") + count("accepted");
+  const won = count("won");
 
   function changed(saved: Enquiry, message: string) {
     setData((list) => list.map((e) => (e.id === saved.id ? saved : e)));
     setNotice(message);
   }
+
+  function pick(f: Filter) {
+    setFilter(f);
+    setSelectedId(null);
+  }
+
+  const stats: { filter: Filter; label: string; value: number; note: string; icon: typeof Inbox }[] = [
+    { filter: "new", label: "New", value: count("new"), icon: Sparkles,
+      note: oldestNew ? `Oldest received ${ago(oldestNew.created_at)}` : "Nothing waiting" },
+    { filter: "in_review", label: "In review", value: count("in_review"), icon: Clock, note: "Ready to quote or decline" },
+    { filter: "info_requested", label: "Waiting for client", value: count("info_requested"), icon: MessageCircleQuestion,
+      note: "You asked for more information" },
+    { filter: "won", label: "Quoted or accepted", value: won, icon: Trophy,
+      note: all.length ? `${Math.round((won / all.length) * 100)}% of all enquiries` : "No enquiries yet" },
+  ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -69,28 +90,72 @@ export default function EnquiriesPage() {
         <p className="text-muted">Check each request, ask the client if anything is missing, then quote or decline.</p>
       </div>
 
-      <section aria-label="Enquiry summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          label="New"
-          value={`${count("new")}`}
-          note={oldestNew ? `Oldest received ${ago(oldestNew.created_at)}` : "Nothing waiting"}
-        />
-        <KpiCard label="In review" value={`${count("in_review")}`} note="Ready to quote or decline" />
-        <KpiCard label="Waiting for client" value={`${count("info_requested")}`} note="You asked for more information" />
-        <KpiCard
-          label="Quoted or accepted"
-          value={`${won}`}
-          note={all.length ? `${Math.round((won / all.length) * 100)}% of all enquiries` : "No enquiries yet"}
-        />
+      {/* Summary: each tile also filters the list */}
+      <section aria-label="Enquiry summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {stats.map((s) => {
+          const on = filter === s.filter;
+          const Icon = s.icon;
+          return (
+            <button
+              key={s.label}
+              type="button"
+              aria-pressed={on}
+              onClick={() => pick(s.filter)}
+              className={`flex items-center gap-4 rounded-lg border bg-white p-3 sm:p-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-burgundy ${
+                on ? "border-burgundy ring-1 ring-burgundy" : "border-line hover:border-gold"
+              }`}
+            >
+              <span aria-hidden="true" className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full sm:flex ${on ? "bg-burgundy text-white" : "bg-peach/60 text-burgundy"}`}>
+                <Icon size={20} />
+              </span>
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-display text-2xl leading-none text-charcoal">{s.value}</span>
+                  <span className="text-sm font-semibold leading-tight">{s.label}</span>
+                </span>
+                <span className="mt-1 block truncate text-xs text-muted">{s.note}</span>
+              </span>
+            </button>
+          );
+        })}
       </section>
 
       <div aria-live="polite">
         {notice && <p className="rounded-md border border-line border-l-4 border-l-gold bg-white p-3 text-sm">{notice}</p>}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
-        <div className={`rounded-lg border border-line bg-white lg:self-start ${selectedId !== null ? "hidden lg:block" : ""}`}>
-          <div className="space-y-3 border-b border-line p-4">
+      {/* Status filter */}
+      <nav aria-label="Filter by status" className="-mx-1 overflow-x-auto">
+        <ul className="flex min-w-max gap-1 border-b border-line px-1">
+          {FILTERS.map((f) => {
+            const on = filter === f.id;
+            return (
+              <li key={f.id}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pick(f.id)}
+                  className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-burgundy ${
+                    on ? "border-burgundy text-burgundy" : "border-transparent text-muted hover:text-charcoal"
+                  }`}
+                >
+                  {f.label}
+                  <span className={`rounded-full px-2 py-0.5 text-xs ${on ? "bg-burgundy text-white" : "bg-white text-muted ring-1 ring-line"}`}>
+                    {count(f.id)}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[20rem_1fr]">
+        {/* The list */}
+        <div
+          className={`overflow-hidden rounded-lg border border-line bg-white lg:sticky lg:top-6 ${selectedId !== null ? "hidden lg:block" : ""}`}
+        >
+          <div className="space-y-3 border-b border-line bg-ivory/50 p-4">
             <label className="relative block">
               <span className="sr-only">Search enquiries</span>
               <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -98,35 +163,25 @@ export default function EnquiriesPage() {
                 type="search"
                 value={search}
                 onChange={(ev) => setSearch(ev.target.value)}
-                placeholder="Client, email, details or #number"
+                placeholder="Client, email or #number"
                 className={`${inputClass} pl-9`}
               />
             </label>
-            <div className="flex gap-2">
-              <label className="flex-1">
-                <span className="sr-only">Status</span>
-                <select
-                  value={filter}
-                  onChange={(ev) => setFilter(ev.target.value as Filter)}
-                  className={inputClass}
-                >
-                  {FILTERS.map((f) => (
-                    <option key={f.id} value={f.id}>{f.label} ({count(f.id)})</option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex-1">
-                <span className="sr-only">Service</span>
-                <select value={service} onChange={(ev) => setService(ev.target.value)} className={inputClass}>
-                  <option value="all">All services</option>
-                  {services.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </label>
-            </div>
+            <label className="block">
+              <span className="sr-only">Service</span>
+              <select value={service} onChange={(ev) => setService(ev.target.value)} className={`${inputClass} text-sm`}>
+                <option value="all">All services</option>
+                {services.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
           </div>
-          <p className="sr-only" role="status">{visible.length} enquiries shown</p>
+
+          <p className="flex items-center justify-between px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-muted" role="status">
+            <span>{filter === "won" ? "Quoted or accepted" : FILTERS.find((f) => f.id === filter)?.label}</span>
+            <span>{visible.length} shown</span>
+          </p>
           {visible.length === 0 ? (
-            <div className="p-4">
+            <div className="p-4 pt-1">
               <EmptyNote>
                 {filter === "open" && !term && service === "all"
                   ? "You are all caught up. No enquiries need action."
@@ -134,7 +189,7 @@ export default function EnquiriesPage() {
               </EmptyNote>
             </div>
           ) : (
-            <div className="max-h-[70vh] overflow-y-auto">
+            <div className="max-h-[calc(100vh-12rem)] overflow-y-auto">
               <EnquiryList
                 enquiries={visible}
                 selectedId={current}
@@ -147,18 +202,15 @@ export default function EnquiriesPage() {
           )}
         </div>
 
-        <div className={selectedId === null ? "hidden lg:block" : ""}>
+        {/* The selected enquiry */}
+        <div className={`min-w-0 ${selectedId === null ? "hidden lg:block" : ""}`}>
           {current === null ? (
-            <div className="rounded-lg border border-dashed border-line bg-white p-8 text-center text-muted">
+            <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-line bg-white p-12 text-center text-muted">
+              <Inbox size={28} aria-hidden="true" />
               Choose an enquiry to review it.
             </div>
           ) : (
-            <EnquiryDetail
-              key={current}
-              id={current}
-              onChanged={changed}
-              onBack={() => setSelectedId(null)}
-            />
+            <EnquiryDetail key={current} id={current} onChanged={changed} onBack={() => setSelectedId(null)} />
           )}
         </div>
       </div>

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import BarList from "@/components/owner/BarList";
 import Card from "@/components/owner/Card";
 import KpiCard from "@/components/owner/KpiCard";
+import ProfitByProject from "@/components/owner/ProfitByProject";
 import { formatLkr } from "@/components/owner/format";
 import { EmptyNote, PageError, PageLoading } from "@/components/shared/PageStatus";
 import type { OwnerDashboard } from "@/lib/types/dashboard";
@@ -31,11 +32,6 @@ export default function OwnerDashboardPage() {
   const { user, kpis, pipeline, alerts, approvals, todays_schedule, profit_by_project } = state.data;
 
   const pipelineBars = pipeline.map((p) => ({ label: p.label, value: p.count, display: `${p.count}` }));
-  const profitBars = profit_by_project.map((p) => ({
-    label: p.title,
-    value: Math.max(p.profit, 0),
-    display: formatLkr(p.profit),
-  }));
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -132,10 +128,10 @@ export default function OwnerDashboardPage() {
       </div>
 
       <Card title="Profit by project">
-        {profitBars.length === 0 ? (
+        {profit_by_project.length === 0 ? (
           <EmptyNote>Profit appears once a project has recorded costs.</EmptyNote>
         ) : (
-          <BarList items={profitBars} />
+          <ProfitByProject rows={profit_by_project} />
         )}
       </Card>
     </div>

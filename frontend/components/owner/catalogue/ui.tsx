@@ -48,10 +48,18 @@ export function FormError({ message }: { message?: string }) {
   );
 }
 
-export function StatusBadge({ active }: { active: boolean }) {
-  return active ? (
-    <span className="rounded-full bg-peach px-2.5 py-0.5 text-xs font-semibold text-charcoal">Active</span>
-  ) : (
-    <span className="rounded-full border border-line bg-white px-2.5 py-0.5 text-xs font-semibold text-muted">Archived</span>
-  );
+const BADGE = {
+  active: { label: "Active", className: "bg-peach text-charcoal" },
+  archived: { label: "Archived", className: "border border-line bg-white text-muted" },
+  deleted: { label: "Deleted", className: "bg-burgundy/10 text-burgundy" },
+} as const;
+
+export function StatusBadge({ status }: { status: keyof typeof BADGE }) {
+  const b = BADGE[status];
+  return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${b.className}`}>{b.label}</span>;
+}
+
+/** "13 Dec 2026" */
+export function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }

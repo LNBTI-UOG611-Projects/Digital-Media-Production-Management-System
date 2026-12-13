@@ -6,17 +6,18 @@ sees the project and client once they are assigned. Money is returned as a float
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Avg, Count, DecimalField, Q, Sum, Value
+from django.db.models import Avg, Count, DecimalField, Sum, Value
 from django.db.models.functions import Coalesce, TruncMonth
 from django.utils import timezone
 
-from apps.assignments.models import FREELANCER_OK, Assignment
+from apps.assignments.models import Assignment
 from apps.finance.models import FreelancerInvoice, Payout
 from apps.projects.models import CallSheet
 from apps.ratings.models import Rating, RatingScore
 from apps.scheduling.models import Availability
 
-from .models import FreelancerProfile, Invitation, OpenRole
+from .jobs import board_roles
+from .models import FreelancerProfile, Invitation
 
 ZERO = Value(Decimal("0"), output_field=DecimalField(max_digits=14, decimal_places=2))
 WORKING_TIERS = (FreelancerProfile.Tier.PROBATION, FreelancerProfile.Tier.APPROVED, FreelancerProfile.Tier.PREFERRED)
@@ -78,18 +79,13 @@ def invitations(profile, now):
 
 
 def eligible_open_roles(profile, today):
-    """Open photo/video roles on large projects that haven't started, which this freelancer hasn't applied for yet."""
+    """Roles on the job board (see jobs.board_roles) that this freelancer hasn't applied for or been booked on yet."""
     if profile.tier not in WORKING_TIERS:
         return []
-    role_match = Q()
-    for keyword in FREELANCER_OK:
-        role_match |= Q(project_role__role_type__icontains=keyword)
     qs = (
-        OpenRole.objects.filter(role_match, status="open", project_role__project__is_large=True)
-        .filter(Q(project_role__project__start_date__isnull=True) | Q(project_role__project__start_date__gte=today))
+        board_roles(today)
         .exclude(applications__freelancer=profile)
         .exclude(project_role__assignments__user=profile.user)
-        .select_related("project_role__project__template")
         .order_by("project_role__project__start_date", "id")
     )
     return [_anonymous_role(r) for r in qs]
