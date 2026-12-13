@@ -174,6 +174,16 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Lova <no-reply@lova.lk>")
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")  # used for links in emails
 
+# Client invoice payments. Test mode takes card payments against test card numbers only (no money moves, no card data
+# is stored). Turn it off when a real payment gateway is connected. Clients can always send a bank-transfer slip.
+PAYMENTS_TEST_MODE = env.bool("PAYMENTS_TEST_MODE", default=True)
+BANK_DETAILS = {  # shown to clients paying by bank transfer: set the real account in .env
+    "account_name": env("BANK_ACCOUNT_NAME", default="Lova Studio (Pvt) Ltd"),
+    "bank": env("BANK_NAME", default="Demo Bank"),
+    "branch": env("BANK_BRANCH", default="Colombo"),
+    "account_number": env("BANK_ACCOUNT_NUMBER", default="0000 0000 0000"),
+}
+
 AUTH_USER_MODEL = 'accounts.User'
 
 REST_FRAMEWORK = {

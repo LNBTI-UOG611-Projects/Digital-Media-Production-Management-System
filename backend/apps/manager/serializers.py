@@ -330,7 +330,7 @@ class QuotationDetailSerializer(QuotationRowSerializer):
 class PaymentRowSerializer(RawModelSerializer):
     class Meta:
         model = Payment
-        fields = ("id", "amount", "method", "paid_on", "reference", "slip_link", "status", "void_reason", "created_at")
+        fields = ("id", "amount", "method", "paid_on", "reference", "slip_link", "status", "verified", "void_reason", "created_at")
 
 
 class InvoiceItemRowSerializer(RawModelSerializer):

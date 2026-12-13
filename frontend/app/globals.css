@@ -29,3 +29,12 @@ body {
   color: var(--color-charcoal);
   font-family: var(--font-sans);
 }
+
+/* Printing (e.g. a client invoice): hide the portal chrome and anything marked no-print, print on plain white. */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-plain { padding: 0 !important; margin: 0 !important; max-width: none !important; background: #fff !important; box-shadow: none !important; border: 0 !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

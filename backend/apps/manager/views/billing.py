@@ -54,3 +54,15 @@ class PaymentViewSet(ManagerViewSet):
     def void(self, request, pk=None):
         p, status = billing.void_payment(self.get_object(), request.data.get("reason"), request.user)
         return Response({"id": p.id, "status": p.status, "invoice_status": status, "balance": balance_of(p.invoice)})
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        """Approve a client's bank slip (an unverified payment)."""
+        p, status = billing.approve_payment(self.get_object(), request.user)
+        return Response({"id": p.id, "verified": p.verified, "invoice_status": status, "balance": balance_of(p.invoice)})
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        """Reject a client's bank slip: {reason}."""
+        p = billing.reject_payment(self.get_object(), request.data.get("reason"), request.user)
+        return Response({"id": p.id, "status": p.status, "invoice_status": p.invoice.status, "balance": balance_of(p.invoice)})

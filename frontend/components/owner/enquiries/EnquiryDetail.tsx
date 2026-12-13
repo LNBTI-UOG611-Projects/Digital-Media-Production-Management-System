@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  ArrowLeft, Ban, CalendarDays, Check, FilePlus2, Mail, MessageCircleQuestion, Phone, PlayCircle, RotateCcw, Wallet,
+  ArrowLeft, Ban, CalendarDays, Check, FilePlus2, Mail, MessageCircleQuestion, Phone, RotateCcw, Wallet,
 } from "lucide-react";
 import { FormError, inputClass, secondaryButton } from "@/components/owner/catalogue/ui";
 import { formatLkr } from "@/components/owner/format";
@@ -19,6 +19,8 @@ import StatusPill from "./StatusPill";
 
 type Props = {
   id: number;
+  /** The manager may accept or decline; questions to the client, notes and quotations stay with the owner. */
+  role?: "owner" | "manager";
   /** Called with the saved enquiry after every change, so the list can update. */
   onChanged: (enquiry: Enquiry, notice: string) => void;
   /** Small screens: go back to the list. */
@@ -38,8 +40,9 @@ function eventNote(date: string | null): string | null {
   return `in ${n} day${n === 1 ? "" : "s"}`;
 }
 
-export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
+export default function EnquiryDetail({ id, role = "owner", onChanged, onBack }: Props) {
   const path = `/enquiries/${id}/`;
+  const isOwner = role === "owner";
   const { state, retry, setData } = useApi<Detail>(path);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
@@ -111,6 +114,11 @@ export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-sm text-muted">
+              {e.request_type !== "quotation" && (
+                <span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-semibold ${e.request_type === "booking" ? "bg-burgundy text-white" : "bg-peach"}`}>
+                  {e.request_type_label}
+                </span>
+              )}
               Enquiry #{e.id} · {SOURCE_LABEL[e.source] ?? e.source} · received {formatDay(e.created_at)}
             </p>
             <h2 id="enquiry-title" className="font-display text-2xl text-burgundy">
@@ -126,11 +134,14 @@ export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
 
         <div className="mt-4 flex flex-wrap gap-2">
           {e.status === "new" && (
-            <Button className="inline-flex items-center gap-2" disabled={busy} onClick={() => move("in_review", "Review started.")}>
-              <PlayCircle size={18} aria-hidden="true" /> Start review
+            <Button className="inline-flex items-center gap-2" disabled={busy} onClick={() => move("in_review", "Accepted. The client has been told.")}>
+              <Check size={18} aria-hidden="true" /> Accept
             </Button>
           )}
-          {e.status === "in_review" && (
+          {e.status === "in_review" && !isOwner && (
+            <p className="self-center text-sm text-muted">Accepted. The owner prepares the quotation.</p>
+          )}
+          {e.status === "in_review" && isOwner && (
             <Link
               href={`/owner/quotations/new?enquiry=${e.id}`}
               className="inline-flex items-center gap-2 rounded-md bg-burgundy px-4 py-2.5 font-semibold text-white hover:bg-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-peach focus-visible:ring-offset-2"
@@ -143,7 +154,7 @@ export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
               <Check size={18} aria-hidden="true" /> Client replied, resume review
             </Button>
           )}
-          {open && (
+          {open && isOwner && (
             <button type="button" className={secondaryButton} disabled={busy} onClick={() => setDialog("ask")}>
               <MessageCircleQuestion size={16} aria-hidden="true" />
               {e.status === "info_requested" ? "Ask again" : "Ask the client"}
@@ -163,7 +174,7 @@ export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
             <p className="text-sm text-muted">
               This enquiry has a quotation, so its status now follows the quotation.{" "}
               {e.quotations[0] && (
-                <Link href={`/owner/quotations/${e.quotations[0].id}`} className="font-semibold text-burgundy underline">
+                <Link href={`/${role}/quotations/${e.quotations[0].id}`} className="font-semibold text-burgundy underline">
                   Open the latest version
                 </Link>
               )}
@@ -199,6 +210,27 @@ export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
             <blockquote className="whitespace-pre-line border-l-2 border-peach pl-3 text-charcoal">{e.details}</blockquote>
           ) : (
             <EmptyNote>The client did not add any details.</EmptyNote>
+          )}
+          {(e.package || e.addons.length > 0) && (
+            <div className="mt-4 rounded-md bg-ivory p-3 text-sm">
+              <p className="font-semibold">Chosen by the client</p>
+              <ul className="mt-1 space-y-0.5">
+                {e.package && <li>{e.package.name} <span className="text-muted">· {formatLkr(Number(e.package.base_price))}</span></li>}
+                {e.addons.map((a) => <li key={a.id}>+ {a.name} <span className="text-muted">· {formatLkr(Number(a.price))}</span></li>)}
+              </ul>
+            </div>
+          )}
+          {e.reference_links && (
+            <div className="mt-3 text-sm">
+              <p className="text-muted">References</p>
+              <ul>
+                {e.reference_links.split("\n").map((link) => (
+                  <li key={link} className="truncate">
+                    <a href={link} target="_blank" rel="noopener noreferrer" className="text-burgundy underline-offset-2 hover:underline">{link}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
@@ -254,7 +286,7 @@ export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
           {e.packages.length === 0 ? (
             <EmptyNote>
               No active packages for this service.{" "}
-              <Link href="/owner/packages" className="font-semibold text-burgundy underline">Add one</Link>
+              {isOwner && <Link href="/owner/packages" className="font-semibold text-burgundy underline">Add one</Link>}
             </EmptyNote>
           ) : (
             <>
@@ -309,7 +341,7 @@ export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
           <ul className="divide-y divide-line">
             {e.quotations.map((q) => (
               <li key={q.id} className="flex flex-wrap justify-between gap-3 py-2 text-sm">
-                <Link href={`/owner/quotations/${q.id}`} className="text-burgundy underline-offset-2 hover:underline">
+                <Link href={`/${role}/quotations/${q.id}`} className="text-burgundy underline-offset-2 hover:underline">
                   Version {q.version} · <span className="capitalize">{q.status.replace(/_/g, " ")}</span>
                 </Link>
                 <span>
@@ -326,6 +358,10 @@ export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
         {/* Team note */}
         <section className={card} aria-labelledby="note-h">
           <h2 id="note-h" className={h2}>Team note</h2>
+          {!isOwner ? (
+            e.internal_note ? <p className="whitespace-pre-line text-sm">{e.internal_note}</p> : <EmptyNote>No note yet. The owner keeps the team note.</EmptyNote>
+          ) : (
+          <>
           <label htmlFor="internal-note" className="sr-only">Team note</label>
           <textarea
             id="internal-note"
@@ -347,6 +383,8 @@ export default function EnquiryDetail({ id, onChanged, onBack }: Props) {
               Save note
             </button>
           </div>
+          </>
+          )}
         </section>
 
         {/* History */}

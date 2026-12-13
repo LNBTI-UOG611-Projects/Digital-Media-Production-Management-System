@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Card, Field, inputClass, lkr } from "@/components/portal/ui";
-import { Loaded, useApi } from "@/components/portal/useApi";
+import { ErrorText, Loaded, fieldErrors, useApi } from "@/components/portal/useApi";
+import { sendRequest } from "@/lib/client";
+import { todayISO } from "@/lib/dates";
 import { getAddOns, getPackages, type AddOn, type Package } from "@/lib/public";
 
 const services = ["Photography", "Videography", "Voice-over", "Presenting", "TV commercial", "Radio advert", "Event coverage"];
@@ -19,6 +21,12 @@ type Kind = (typeof KINDS)[number]["value"];
 const STEPS = ["What you need", "Creative brief", "Review and send"];
 
 type Errors = Partial<Record<string, string>>;
+
+// API field -> form field, and the step that shows it (so a server error takes the client back to the right step).
+const API_FIELDS: Record<string, [string, number]> = {
+  message: ["message", 0], package: ["form", 0], addons: ["form", 0], service_type: ["form", 0],
+  title: ["title", 1], brief: ["objective", 1], event_date: ["date", 1], budget: ["budget", 1], reference_links: ["references", 1],
+};
 
 export default function RequestForm() {
   const catalogue = useApi(async () => {
@@ -43,7 +51,8 @@ function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
   const fromLink = packages.find((p) => p.id === Number(params.get("package")));
 
   const [step, setStep] = useState(0);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ id: number } | null>(null);
+  const [sending, setSending] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [kind, setKind] = useState<Kind>("quotation");
   const [form, setForm] = useState({
@@ -77,28 +86,68 @@ function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
       if (!form.title.trim()) e.title = "Give your project a short name.";
       if (form.objective.trim().length < 20) e.objective = "Tell us a little more (at least 20 characters).";
       if (kind === "booking" && !form.date) e.date = "Choose a preferred date.";
+      else if (form.date && form.date < todayISO()) e.date = "This date has already passed.";
+      if (form.budget && !(Number(form.budget.replace(/,/g, "")) >= 0)) e.budget = "Enter the budget as a number, e.g. 150000.";
       if (form.references && !/^https?:\/\//.test(form.references.trim())) e.references = "Enter a full link starting with https://";
     }
     return e;
   }
 
-  function next(e: FormEvent) {
+  async function next(e: FormEvent) {
     e.preventDefault();
     const found = validate(step);
     setErrors(found);
     if (Object.keys(found).length) return;
-    if (isInquiry || step === 2) setSent(true);
-    else setStep(step + 1);
+    if (!isInquiry && step < 2) {
+      setStep(step + 1);
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await sendRequest(
+        isInquiry
+          ? { request_type: "inquiry", service_type: "General question", message: form.message.trim() }
+          : {
+              request_type: kind,
+              service_type: form.service,
+              package: pkg.id,
+              addons: form.addons,
+              title: form.title.trim(),
+              brief: form.objective.trim(),
+              audience: form.audience.trim(),
+              tone: form.tone.trim(),
+              languages: form.languages.trim(),
+              event_date: form.date || null,
+              budget: form.budget ? form.budget.replace(/,/g, "") : null,
+              reference_links: form.references.trim(),
+            },
+      );
+      setSent({ id: res.id });
+    } catch (err) {
+      const raw = fieldErrors(err, "Your request could not be sent. Please try again.");
+      const mapped: Errors = {};
+      let back = step;
+      for (const [key, message] of Object.entries(raw)) {
+        const [field, at] = API_FIELDS[key] ?? ["form", step];
+        mapped[field] = mapped[field] ?? message;
+        back = Math.min(back, at);
+      }
+      setErrors(mapped);
+      if (!isInquiry) setStep(back);
+    } finally {
+      setSending(false);
+    }
   }
 
   if (sent) {
     return (
       <Card className="mx-auto max-w-xl text-center">
         <p className="text-5xl" aria-hidden="true">🎬</p>
-        <h2 className="mt-3 font-display text-2xl font-bold text-burgundy">Your request is ready</h2>
+        <h2 className="mt-3 font-display text-2xl font-bold text-burgundy">{isInquiry ? "Question sent" : "Request sent"}</h2>
         <p className="mt-2 text-muted">
-          Sending requests online is not switched on yet, so this request was <b>not sent</b>. Please contact us directly with these
-          details for now. Once it is switched on, quotations will appear under Quotations.
+          {isInquiry
+            ? `Thanks! We have your question (#${sent.id}) and will reply soon.`
+            : `Thanks! Your ${kind === "booking" ? "booking" : "quotation"} request is #${sent.id}. Our team will accept or decline it, usually within one working day, and you will get a notification either way. Once accepted, your quotation will appear under Quotations.`}
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <Link href="/client" className="rounded-lg bg-burgundy px-4 py-2 text-sm font-semibold text-white hover:bg-wine">
@@ -107,7 +156,7 @@ function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
           <Button
             variant="secondary"
             onClick={() => {
-              setSent(false);
+              setSent(null);
               setStep(0);
             }}
           >
@@ -121,9 +170,7 @@ function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
   return (
     <form onSubmit={next} noValidate className="grid gap-6 lg:grid-cols-[1fr_18rem]">
       <div className="min-w-0">
-        <p className="mb-5 rounded-lg bg-peach/30 px-3 py-2 text-xs text-wine">
-          Preview: packages and prices are live, but sending a request online is not switched on yet.
-        </p>
+        {errors.form && <div className="mb-5"><ErrorText>{errors.form}</ErrorText></div>}
         {!isInquiry && (
           <ol className="mb-6 flex gap-2" aria-label="Steps">
             {STEPS.map((s, i) => (
@@ -226,9 +273,9 @@ function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
                 <input id="languages" value={form.languages} onChange={set("languages")} className={inputClass} />
               </Field>
               <Field label={kind === "booking" ? "Preferred date" : "Needed by (optional)"} htmlFor="date" error={errors.date}>
-                <input id="date" type="date" value={form.date} onChange={set("date")} className={inputClass} />
+                <input id="date" type="date" min={todayISO()} value={form.date} onChange={set("date")} className={inputClass} />
               </Field>
-              <Field label="Budget (optional)" htmlFor="budget">
+              <Field label="Budget (optional)" htmlFor="budget" error={errors.budget}>
                 <input id="budget" inputMode="numeric" value={form.budget} onChange={set("budget")} placeholder="LKR" className={inputClass} />
               </Field>
               <Field label="Reference link (optional)" htmlFor="references" error={errors.references} hint="An example you like, or a folder with your logo and assets.">
@@ -272,7 +319,9 @@ function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
           ) : (
             <span />
           )}
-          <Button type="submit">{isInquiry ? "Send question" : step === 2 ? "Send request" : "Continue →"}</Button>
+          <Button type="submit" disabled={sending}>
+            {sending ? "Sending…" : isInquiry ? "Send question" : step === 2 ? "Send request" : "Continue →"}
+          </Button>
         </div>
       </div>
 

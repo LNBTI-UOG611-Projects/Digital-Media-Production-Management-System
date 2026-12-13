@@ -10,11 +10,20 @@ export interface Enquiry {
   client: { id: number; name: string; type: "individual" | "company"; loyalty_tier: string };
   contact: { name: string; email: string; phone: string; position: string } | null;
   source: string;
+  /** What the client asked for from the portal; staff-made enquiries are quotation requests. */
+  request_type: "quotation" | "booking" | "inquiry";
+  request_type_label: string;
+  /** The package and add-ons the client picked, if any. */
+  package: { id: number; name: string; base_price: string } | null;
+  addons: { id: number; name: string; price: string }[];
   service_type: ServiceType | string;
   event_date: string | null;
   budget: string | null;
   /** What the client asked for, in their words. */
   details: string;
+  location: string;
+  /** One link per line. */
+  reference_links: string;
   status: EnquiryStatus;
   status_label: string;
   /** Seen by the Lova team only. */

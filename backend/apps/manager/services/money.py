@@ -78,15 +78,31 @@ def _int(value):
 
 # ---- invoices and payments
 
+def counts_as_paid(payment) -> bool:
+    """A payment counts once it is recorded and verified. A client's bank slip is saved unverified until staff approve it;
+    a rejected slip (status 'rejected') or a voided payment never counts."""
+    return payment.status == "recorded" and payment.verified
+
+
+def awaiting_check(payment) -> bool:
+    """A client's bank slip that staff have not approved or rejected yet."""
+    return payment.status == "recorded" and not payment.verified
+
+
 def paid_on_invoice(invoice) -> Decimal:
-    """What the client has paid: recorded (not void) payments, less any refunds."""
+    """What the client has paid: recorded, verified payments, less any refunds."""
     total = ZERO
     for p in invoice.payments.all():
-        if p.status == "void":
+        if not counts_as_paid(p):
             continue
         refund = getattr(p, "refund", None)  # None when there is no refund
         total += p.amount - (refund.amount if refund else ZERO)
     return total
+
+
+def pending_on_invoice(invoice) -> Decimal:
+    """Bank slips sent by the client that are still waiting to be checked."""
+    return sum((p.amount for p in invoice.payments.all() if awaiting_check(p)), ZERO)
 
 
 def balance_of(invoice) -> Decimal:

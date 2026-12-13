@@ -41,4 +41,6 @@ export function daysUntil(iso: string, now = Date.now()): number {
   return Math.round((new Date(`${iso}T00:00:00`).getTime() - start) / 86_400_000);
 }
 
-export const SOURCE_LABEL: Record<string, string> = { website: "Website", chatbot: "Chatbot", staff: "Added by staff" };
+export const SOURCE_LABEL: Record<string, string> = {
+  website: "Website", chatbot: "Chatbot", staff: "Added by staff", client_portal: "Client portal", manager: "Added by a manager",
+};

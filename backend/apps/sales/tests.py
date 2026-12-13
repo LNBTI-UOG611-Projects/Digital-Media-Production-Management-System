@@ -153,11 +153,13 @@ class EnquiryReviewTests(TestCase):
         r = self.api.patch(f"{self.url}status/", {"status": "in_review"}, format="json")
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual((r.data["status"], r.data["reviewed_by"]), ("in_review", "nimal"))
+        accepted = Notification.objects.get(user=self.client_user)
+        self.assertEqual((accepted.title, accepted.kind), ("Request accepted", "enquiry"))
 
         r = self.api.post(f"{self.url}request-info/", {"message": "  Is it indoors or outdoors?  "}, format="json")
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual((r.data["status"], r.data["info_request"]), ("info_requested", "Is it indoors or outdoors?"))
-        self.assertIn("indoors or outdoors", Notification.objects.get(user=self.client_user).message)
+        self.assertIn("indoors or outdoors", Notification.objects.filter(user=self.client_user).latest("id").message)
 
         r = self.api.patch(f"{self.url}status/", {"status": "declined"}, format="json")
         self.assertEqual(r.status_code, 400)
@@ -165,7 +167,7 @@ class EnquiryReviewTests(TestCase):
         r = self.api.patch(f"{self.url}status/", {"status": "declined", "reason": "We are fully booked that day."},
                            format="json")
         self.assertEqual((r.data["status"], r.data["decline_reason"]), ("declined", "We are fully booked that day."))
-        self.assertEqual(Notification.objects.filter(user=self.client_user).count(), 2)
+        self.assertEqual(Notification.objects.filter(user=self.client_user).count(), 3)
 
         r = self.api.patch(f"{self.url}status/", {"status": "in_review"}, format="json")
         self.assertEqual((r.data["status"], r.data["decline_reason"]), ("in_review", ""))
@@ -175,7 +177,7 @@ class EnquiryReviewTests(TestCase):
 
         history = [h["action"].split(" enquiry #")[0] for h in self.api.get(self.url).data["history"]]
         self.assertEqual(history, ["updated the note on", "reopened", "declined",
-                                   "asked the client for more information on", "started review of"])
+                                   "asked the client for more information on", "accepted"])
 
     def test_refused_moves(self):
         quoted = f"/api/enquiries/{self.other.id}/"
@@ -191,10 +193,35 @@ class EnquiryReviewTests(TestCase):
         manager = as_user(make("dilani", "manager"))
         self.assertEqual(manager.get("/api/enquiries/").status_code, 200)
         self.assertEqual(manager.get(self.url).status_code, 200)
-        self.assertEqual(manager.patch(f"{self.url}status/", {"status": "in_review"}, format="json").status_code, 403)
+        # The manager may accept or decline (status), but notes and questions to the client stay with the owner.
         self.assertEqual(manager.patch(self.url, {"internal_note": "x"}, format="json").status_code, 403)
+        self.assertEqual(manager.post(f"{self.url}request-info/", {"message": "Indoors?"}, format="json").status_code, 403)
+        self.assertEqual(manager.patch(f"{self.url}status/", {"status": "in_review"}, format="json").status_code, 200)
         self.assertEqual(as_user(self.client_user).get("/api/enquiries/").status_code, 403)
         self.assertEqual(as_user(make("ruwan", "freelancer")).get(self.url).status_code, 403)
+
+
+class ManagerDecisionTests(TestCase):
+    """The manager answers client requests too, and only one answer wins."""
+
+    setUp = EnquiryReviewTests.setUp
+
+    def test_manager_declines_with_a_reason_and_the_client_is_told(self):
+        from apps.notifications.models import Notification
+        manager = as_user(make("dilani", "manager"))
+        self.assertIn("reason", manager.patch(f"{self.url}status/", {"status": "declined"}, format="json").data)
+        r = manager.patch(f"{self.url}status/", {"status": "declined", "reason": "Fully booked."}, format="json")
+        self.assertEqual((r.status_code, r.data["status"], r.data["reviewed_by"]), (200, "declined", "dilani"))
+        self.assertEqual(Notification.objects.get(user=self.client_user).title, "Request declined")
+        # The owner opening it afterwards sees it handled; accepting a declined request is a reopen, not a second accept.
+        self.assertEqual(self.api.patch(f"{self.url}status/", {"status": "declined", "reason": "x"}, format="json").status_code, 400)
+
+    def test_second_accept_is_refused(self):
+        manager = as_user(make("dilani", "manager"))
+        self.assertEqual(manager.patch(f"{self.url}status/", {"status": "in_review"}, format="json").status_code, 200)
+        r = self.api.patch(f"{self.url}status/", {"status": "in_review"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("already", r.data["status"][0])
 
 
 class QuotationTests(TestCase):

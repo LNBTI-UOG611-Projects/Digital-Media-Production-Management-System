@@ -12,8 +12,18 @@ class Enquiry(TimeStampedModel):
         ACCEPTED = "accepted", "Accepted"    # set when the client accepts a quotation
         DECLINED = "declined", "Declined"
 
+    class RequestType(models.TextChoices):
+        QUOTATION = "quotation", "Quotation request"
+        BOOKING = "booking", "Booking request"
+        INQUIRY = "inquiry", "General question"
+
     client = models.ForeignKey("clients.Client", on_delete=models.CASCADE, related_name="enquiries")
     source = models.CharField(max_length=50, default="website")
+    # What the client asked for from the client portal; enquiries made by staff are quotation requests.
+    request_type = models.CharField(max_length=20, choices=RequestType.choices, default=RequestType.QUOTATION,
+                                    db_default=RequestType.QUOTATION)
+    package = models.ForeignKey("sales.Package", null=True, blank=True, on_delete=models.SET_NULL, related_name="enquiries")
+    addons = models.ManyToManyField("sales.AddOn", blank=True, related_name="enquiries")
     service_type = models.CharField(max_length=100)
     event_date = models.DateField(null=True, blank=True)
     budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)

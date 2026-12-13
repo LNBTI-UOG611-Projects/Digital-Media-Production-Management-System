@@ -33,6 +33,8 @@ export default function EnquiryList({ enquiries, selectedId, onSelect }: Props) 
                 <StatusPill status={e.status} label={e.status_label} />
               </div>
               <p className="mt-0.5 text-sm text-charcoal">
+                {e.request_type === "booking" && <span className="mr-1.5 rounded-full bg-burgundy px-1.5 py-0.5 text-[11px] font-semibold text-white">Booking</span>}
+                {e.request_type === "inquiry" && <span className="mr-1.5 rounded-full bg-peach px-1.5 py-0.5 text-[11px] font-semibold">Question</span>}
                 {e.service_type}
                 {e.budget && <span className="text-muted"> · {formatLkr(Number(e.budget))}</span>}
               </p>

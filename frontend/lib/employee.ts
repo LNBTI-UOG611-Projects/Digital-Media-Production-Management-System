@@ -86,6 +86,13 @@ export type ExpenseClaim = {
 };
 
 // Averages come back as JSON numbers (the view returns Decimals without a serializer).
+export type TimesheetEntry = {
+  id: number;
+  day: string; // YYYY-MM-DD
+  hours: string; // decimal as text, e.g. "7.50"
+  created_at: string;
+};
+
 export type RatingSummary = {
   composite_score: number | null;
   average_rating: number | null;
@@ -128,6 +135,9 @@ export const getLeaveRequests = () => apiGet<LeaveRequest[]>("/leave-requests/")
 export const getLeaveBalance = () => apiGet<LeaveBalance>("/leave-requests/balance/");
 export const requestLeave = (body: { leave_type: LeaveType; from_date: string; to_date: string; reason: string }) =>
   apiPost<LeaveRequest>("/leave-requests/", body);
+
+export const getTimesheets = (from: string, to: string) => apiGet<TimesheetEntry[]>(`/timesheets/?from=${from}&to=${to}`);
+export const logHours = (body: { day: string; hours: string }) => apiPost<TimesheetEntry>("/timesheets/", body);
 
 export const getExpenseClaims = () => apiGet<ExpenseClaim[]>("/expense-claims/");
 export const submitExpenseClaim = (body: {

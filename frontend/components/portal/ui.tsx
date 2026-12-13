@@ -55,7 +55,7 @@ export function StatusBadge({ status }: { status: string }) {
   const tone: Tone =
     ["approved", "accepted", "paid", "done", "delivered", "completed", "confirmed", "final"].includes(status) ? "good"
     : ["rejected", "declined", "overdue", "cancelled", "changes_requested", "changes requested", "expired"].includes(status) ? "bad"
-    : ["pending", "sent", "awaiting", "review", "in_review", "unpaid", "pending_verification"].includes(status) ? "warn"
+    : ["pending", "sent", "awaiting", "review", "in_review", "unpaid", "partially_paid", "pending_verification", "awaiting_confirmation"].includes(status) ? "warn"
     : status === "in_progress" ? "info"
     : "neutral";
   return <Badge tone={tone}>{label(status)}</Badge>;

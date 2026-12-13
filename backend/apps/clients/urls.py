@@ -10,6 +10,7 @@ router.register("invoices", views.InvoiceViewSet, basename="client-invoice")
 
 urlpatterns = [
     path("dashboard/", views.DashboardView.as_view(), name="client-dashboard"),
+    path("enquiries/", views.EnquiryView.as_view(), name="client-enquiries"),
     path("deliverables/<int:pk>/approve/", views.DeliverableActionsView.as_view(), {"action": "approve"}, name="client-deliverable-approve"),
     path("deliverables/<int:pk>/request-changes/", views.DeliverableActionsView.as_view(), {"action": "request_changes"}, name="client-deliverable-changes"),
     path("quotations/<int:pk>/respond/", views.QuotationRespondView.as_view(), name="client-quotation-respond"),
