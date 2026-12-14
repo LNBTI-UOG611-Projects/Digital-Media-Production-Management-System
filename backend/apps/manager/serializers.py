@@ -141,7 +141,10 @@ def project_payload(p: Project) -> dict:
         "id": p.id, "title": p.title, "client": p.client.display_name, "client_id": p.client_id, "client_type": p.client.client_type,
         "stage": p.stage, "stage_label": label(p.stage), "is_large": p.is_large,
         "start_date": p.start_date, "end_date": p.end_date, "location": p.location, "budget": p.budget, "notes": p.notes,
-        "cancel_reason": p.cancel_reason, "from_quotation": p.quotation_id is not None,
+        "cancel_reason": p.cancel_reason, "from_quotation": p.quotation_id is not None, "quotation_id": p.quotation_id,
+        # the client request it came from, so the team can trace a booking to its project
+        "request": {"id": p.enquiry_id, "kind_label": p.enquiry.get_kind_display(), "service": p.enquiry.service_type,
+                    "created_at": p.enquiry.created_at} if p.enquiry_id else None,
         "locked": p.stage in LOCKED_STAGES, "archived": p.stage in ARCHIVED_STAGES,
         "stages": [{"value": s, "label": label(s)} for s in STAGES], "stage_index": -1 if p.stage == CANCELLED else STAGES.index(p.stage),
         "next_stage": nxt, "next_stage_label": label(nxt) if nxt else None,

@@ -1,10 +1,11 @@
 "use client";
 // Manager > Bookings: what clients sent from their portal (bookings, quotation requests, questions).
-// A booking or quotation request can become a project straight away, without a quotation.
+// A booking or quotation request can be quoted (the quotation stays linked to the request) or become a project straight away.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import QuoteForm from "@/components/manager/QuoteForm";
 import { Badge, statusTone } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
@@ -24,13 +25,25 @@ export type BookingRow = {
   service: string; event_date: string | null; budget: string | null; location: string;
   details: string; brief: string; references: string[]; quotations: number; created_at: string;
   can_make_project: boolean;
+  /** An open booking or quotation request with no unsent quotation. */
+  can_quote: boolean;
+  /** The request's unsent quotation, if one is being prepared. */
+  draft_quotation_id: number | null;
+  /** The project made from this request, once there is one. */
+  project_id: number | null;
 };
+
+/** The request's details, brief and reference links as project notes (the backend builds the same text). */
+export const requestNotes = (b: Pick<BookingRow, "details" | "brief" | "references">) =>
+  [b.details, b.brief, b.references.length ? `Reference links:\n${b.references.join("\n")}` : ""].filter(Boolean).join("\n\n");
 type Data = { results: BookingRow[]; open: Record<Kind, number>; templates: { id: number; name: string }[] };
 
 const KINDS = ["booking", "quotation", "inquiry", ""] as const;
 const KIND_LABEL: Record<(typeof KINDS)[number], string> = { booking: "Bookings", quotation: "Quotation requests", inquiry: "Questions", "": "All" };
 
 export default function BookingsPage() {
+  const router = useRouter();
+  const [quoting, setQuoting] = useState<BookingRow | null>(null);
   const [kind, setKind] = useState<(typeof KINDS)[number]>("booking");
   const [showAll, setShowAll] = useState(false);
   const [q, setQ] = useState("");
@@ -45,7 +58,7 @@ export default function BookingsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHead title="Bookings" subtitle="Requests clients sent from their portal. Start a project from a booking without making a quotation first." />
+      <PageHead title="Bookings" subtitle="Requests clients sent from their portal. Quote a request, or start a project from a booking without a quotation." />
       <Tabs label="Request type" value={kind} onChange={setKind} tabs={KINDS.map((k) => ({ value: k, label: tabLabel(k) }))} />
       <div className="flex flex-wrap items-center gap-4">
         <div className="w-full sm:w-80">
@@ -82,6 +95,17 @@ export default function BookingsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge tone={statusTone(b.status)}>{b.status_label}</Badge>
+                  {b.project_id && (
+                    <Link href={`/manager/projects/${b.project_id}`} className="rounded-lg border border-burgundy px-3 py-2 text-sm font-semibold text-burgundy hover:bg-ivory">
+                      Open project
+                    </Link>
+                  )}
+                  {b.draft_quotation_id && (
+                    <Link href={`/manager/quotations/${b.draft_quotation_id}`} className="rounded-lg border border-burgundy px-3 py-2 text-sm font-semibold text-burgundy hover:bg-ivory">
+                      Open draft quotation
+                    </Link>
+                  )}
+                  {b.can_quote && <Btn variant="outline" onClick={() => setQuoting(b)}>Make quotation</Btn>}
                   {b.can_make_project && <Btn onClick={() => setStarting(b)}>Start project</Btn>}
                 </div>
               </div>
@@ -97,6 +121,10 @@ export default function BookingsPage() {
           ))}
         </ul>
       ))}
+      {quoting && (
+        <QuoteForm request={quoting} onClose={() => setQuoting(null)}
+          onDone={(id) => { setQuoting(null); router.push(`/manager/quotations/${id}`); }} />
+      )}
       {starting && data && <StartProject booking={starting} templates={data.templates} onClose={() => setStarting(null)} />}
     </div>
   );
@@ -106,7 +134,7 @@ function StartProject({ booking, templates, onClose }: { booking: BookingRow; te
   const router = useRouter();
   const [form, setForm] = useState({
     title: `${booking.client.name}: ${booking.service}`, start_date: booking.event_date ?? "", end_date: "",
-    location: booking.location, budget: booking.budget ?? "", notes: [booking.details, booking.brief].filter(Boolean).join("\n\n"),
+    location: booking.location, budget: booking.budget ?? "", notes: requestNotes(booking),
     template: "", is_large: false,
   });
   const act = useAction();
@@ -123,6 +151,9 @@ function StartProject({ booking, templates, onClose }: { booking: BookingRow; te
     <Modal title={`Start a project for ${booking.client.name}`} onClose={onClose} wide>
       <form className="space-y-4" onSubmit={save}>
         <FormError message={act.error} />
+        <p className="rounded-lg border border-line bg-ivory px-3 py-2 text-xs text-charcoal">
+          There is no quotation, so the project starts at Quoted and you write the deposit invoice yourself. Set the budget to the agreed price: the deposit suggestion is half of it.
+        </p>
         <Field label="Project title" htmlFor="bp-title" error={err("title")}><Input id="bp-title" value={form.title} onChange={set("title")} required /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Start date" htmlFor="bp-start" error={err("start_date")}><Input id="bp-start" type="date" value={form.start_date} onChange={set("start_date")} /></Field>

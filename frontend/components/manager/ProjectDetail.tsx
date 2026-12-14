@@ -97,7 +97,15 @@ export default function ProjectDetail({ id }: { id: string }) {
         <dl className="grid gap-4 text-sm sm:grid-cols-3">
           <div><dt className="text-xs uppercase tracking-wider text-muted">Location</dt><dd className="text-charcoal">{d.location || "Not set"}</dd></div>
           <div><dt className="text-xs uppercase tracking-wider text-muted">Budget</dt><dd className="text-charcoal">{money(d.budget)}</dd></div>
-          <div><dt className="text-xs uppercase tracking-wider text-muted">Source</dt><dd className="text-charcoal">{d.from_quotation ? "Accepted quotation" : "Created without a quotation"}</dd></div>
+          <div>
+            <dt className="text-xs uppercase tracking-wider text-muted">Source</dt>
+            <dd className="text-charcoal">
+              {d.quotation_id
+                ? <Link href={`/manager/quotations/${d.quotation_id}`} className="text-burgundy hover:underline">Accepted quotation</Link>
+                : "No quotation"}
+              {d.request && <span className="block text-xs text-muted">From {d.request.kind_label.toLowerCase()} #{d.request.id} · {d.request.service} · sent {fmtDate(d.request.created_at)}</span>}
+            </dd>
+          </div>
           <div className="sm:col-span-3"><dt className="text-xs uppercase tracking-wider text-muted">Notes</dt><dd className="whitespace-pre-line text-charcoal">{d.notes || "No notes"}</dd></div>
         </dl>
       </Card>
@@ -251,6 +259,11 @@ export default function ProjectDetail({ id }: { id: string }) {
         </Card>
         <Card title="Invoices" action={d.can_invoice && liveTypes.length < 2 ? <Btn small onClick={() => open({ kind: "invoice" })}>New invoice</Btn> : undefined}>
           {d.invoices.length === 0 && <Empty>No invoices.{d.can_invoice && " The deposit invoice must be paid before the project is confirmed."}</Empty>}
+          {!d.quotation_id && d.can_invoice && !liveTypes.includes("deposit") && (
+            <p className="mb-3 rounded-lg border border-line bg-ivory px-3 py-2 text-xs text-charcoal">
+              No quotation was agreed for this project, so write the deposit invoice yourself. The suggested amount is half the budget{d.request ? " (the client's estimate on their request)" : ""}: check it matches the price agreed with the client.
+            </p>
+          )}
           <ul className="space-y-2 text-sm">
             {d.invoices.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-2">

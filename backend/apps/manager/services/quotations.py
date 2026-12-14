@@ -57,10 +57,46 @@ def create_quotation(client, data, actor) -> Quotation:
     with transaction.atomic():
         enquiry = Enquiry.objects.create(client=client, source="manager", service_type=header["service_type"],
                                          event_date=header["event_date"], status=Enquiry.Status.IN_REVIEW)
-        q = Quotation.objects.create(enquiry=enquiry, expiry=header["expiry"], status="draft")
+        q = Quotation.objects.create(enquiry=enquiry, expiry=header["expiry"], status="draft", created_by=actor)
         _save_items(q, items)
         q.save(update_fields=["total", "updated_at"])
         audit(actor, f"created a draft quotation for {client_name(client)} ({q.total})", f"quotation {q.id}")
+    return q
+
+
+OPEN_REQUEST = (Enquiry.Status.NEW, Enquiry.Status.IN_REVIEW, Enquiry.Status.INFO_REQUESTED)
+
+
+def open_draft(enquiry) -> Quotation | None:
+    """The request's unsent quotation, if it has one. A request has at most one at a time."""
+    return enquiry.quotations.filter(status__in=(Quotation.Status.DRAFT, Quotation.Status.PENDING_APPROVAL)).order_by("-version").first()
+
+
+def quote_request(enquiry: Enquiry, data, actor) -> Quotation:
+    """A draft that answers a client's booking or quotation request, instead of making a second enquiry.
+    The form's service and event date are written back to the request. It stays in review until the quotation is sent."""
+    header = _read_header(data)
+    items = parse_items(data.get("items"), catalog())
+    with transaction.atomic():
+        e = Enquiry.objects.select_for_update().select_related("client").get(pk=enquiry.pk)
+        if e.kind == Enquiry.Kind.INQUIRY:
+            raise RuleViolation("A question cannot be quoted. Ask the client to send a booking or quotation request.", code="not_quotable")
+        if e.status not in OPEN_REQUEST:
+            raise RuleViolation(f"This request is {e.get_status_display().lower()}, so it cannot get a new quotation.", code="closed")
+        if e.client.status != "active":
+            raise RuleViolation("This client is archived. Restore them first.", field="client", code="archived_client")
+        draft = open_draft(e)
+        if draft:
+            raise RuleViolation("This request already has a draft quotation. Open that one instead.", code="draft_exists",
+                                extra={"draft_id": draft.id})
+        last = e.quotations.order_by("-version").values_list("version", flat=True).first() or 0
+        e.service_type, e.event_date, e.status = header["service_type"], header["event_date"], Enquiry.Status.IN_REVIEW
+        e.save(update_fields=["service_type", "event_date", "status", "updated_at"])
+        q = Quotation.objects.create(enquiry=e, version=last + 1, expiry=header["expiry"], status="draft", created_by=actor)
+        _save_items(q, items)
+        q.save(update_fields=["total", "updated_at"])
+        audit(actor, f"drafted a quotation for {e.get_kind_display().lower()} #{e.pk} from {client_name(e.client)} ({q.total})",
+              f"quotation {q.id}")
     return q
 
 
@@ -94,6 +130,8 @@ def send_quotation(q: Quotation, actor) -> Quotation:
         raise RuleViolation("Add at least one priced line before sending.", code="no_lines")
     if expired(q) or q.expiry is None:
         raise RuleViolation("Set a validity date that has not passed before sending.", field="expiry", code="expired")
+    if q.enquiry.status in (Enquiry.Status.DECLINED, Enquiry.Status.ACCEPTED):
+        raise RuleViolation(f"The request is {q.enquiry.get_status_display().lower()}, so this quotation cannot be sent.", code="closed")
     with transaction.atomic():
         q.status, q.sent_at = "sent", timezone.now()
         q.save(update_fields=["status", "sent_at", "updated_at"])

@@ -59,8 +59,44 @@ def _check_dates(start, end):
 
 # ---------------------------------------------------------------- projects
 
+OPEN_REQUEST = ("new", "in_review", "info_requested")
+
+
+def open_requests(client):
+    """The client's bookings and quotation requests still waiting for an answer (questions are left out)."""
+    from apps.sales.models import Enquiry
+    return list(Enquiry.objects.filter(client=client, status__in=OPEN_REQUEST).exclude(kind="inquiry").order_by("-created_at", "-id"))
+
+
+def request_details(e) -> dict:
+    """What the client wrote on their request, for the project: location, and details + brief + reference links as notes."""
+    refs = [line.strip() for line in e.reference_links.splitlines() if line.strip()]
+    parts = [e.details, e.brief, "Reference links:\n" + "\n".join(refs) if refs else ""]
+    return {"location": e.location, "notes": "\n\n".join(x for x in parts if x)}
+
+
+def _claim_request(enquiry_id, client):
+    """Lock the client's open booking / quotation request so it can become this project, or refuse."""
+    from apps.sales.models import Enquiry
+    e = find(Enquiry.objects.select_for_update(), enquiry_id)
+    what = e.get_kind_display().lower()
+    if e.client_id != client.id:
+        raise RuleViolation("This request is from a different client.", field="enquiry", code="wrong_client")
+    if e.kind == "inquiry":
+        raise RuleViolation("A question cannot become a project.", field="enquiry", code="not_bookable")
+    if e.status == "accepted":
+        raise RuleViolation(f"This {what} already has a project.", field="enquiry", code="duplicate")
+    if e.status not in OPEN_REQUEST:
+        raise RuleViolation(f"This {what} was closed, so it cannot become a project.", field="enquiry", code="closed")
+    return e
+
+
 def create_project(data, actor) -> Project:
-    """A project without a quotation (a walk-in or repeat client). It starts at 'quoted', so the deposit gate still applies."""
+    """A project without a quotation. It starts at 'quoted', so the deposit gate still applies.
+
+    {"enquiry": id} makes it from one of the client's open requests (linked, and the request is marked accepted).
+    Without it, a client with open requests is refused unless {"no_request": true} says the project is separate,
+    so a booking is not left open next to its project and turned into a second one later."""
     from apps.clients.models import Client
     need(data, "client", "title")
     client = find(Client, data["client"])
@@ -69,35 +105,55 @@ def create_project(data, actor) -> Project:
     template = find(ProjectTemplate, data["template"]) if data.get("template") else None
     start, end = to_date(data.get("start_date"), "start_date"), to_date(data.get("end_date"), "end_date")
     _check_dates(start, end)
+    if not data.get("enquiry") and data.get("no_request") not in (True, "true", "1", 1):
+        pending = open_requests(client)
+        if pending:
+            n = len(pending)
+            raise RuleViolation(
+                f"{client.display_name} has {n} open request{'' if n == 1 else 's'}. Make the project from one, or confirm it is separate.",
+                field="enquiry", code="open_requests",
+                extra={"open_requests": [{"id": e.id, "kind_label": e.get_kind_display(), "service": e.service_type,
+                                          "event_date": e.event_date, "created_at": e.created_at} for e in pending]})
     with transaction.atomic():
+        e = _claim_request(data["enquiry"], client) if data.get("enquiry") else None
         p = Project.objects.create(
-            client=client, template=template, stage="quoted",
+            client=client, template=template, stage="quoted", enquiry=e,
             title=text(data, "title", required=True, max_len=255),
             is_large=bool(data.get("is_large")), start_date=start, end_date=end,
             location=text(data, "location", max_len=255),
             budget=to_money(data.get("budget"), "budget"), notes=text(data, "notes"),
         )
-        audit(actor, f"created project without a quotation for {client.display_name}", f"project {p.id}")
+        if e:
+            e.status = "accepted"
+            e.save(update_fields=["status", "updated_at"])
+            audit(actor, f"created project from {e.get_kind_display().lower()} #{e.pk} for {client.display_name}", f"project {p.id}")
+        else:
+            audit(actor, f"created project without a quotation for {client.display_name}", f"project {p.id}")
     return p
 
 
 def create_from_quotation(data, actor) -> Project:
+    """A project from an accepted quotation. It keeps the request's date, location and brief, and links the request."""
     from apps.sales.models import Quotation
     need(data, "quotation")
-    q = find(Quotation, data["quotation"])
+    q = find(Quotation.objects.select_related("enquiry__client"), data["quotation"])
     if q.status != "accepted":
         raise RuleViolation("Only an accepted quotation can become a project.", field="quotation", code="not_accepted")
     if Project.objects.filter(quotation=q).exists():
         raise RuleViolation("This quotation already has a project.", field="quotation", code="duplicate")
     template = find(ProjectTemplate, data["template"]) if data.get("template") else None
-    client = q.enquiry.client
+    e = q.enquiry
+    client = e.client
     with transaction.atomic():
         p = Project.objects.create(
-            quotation=q, client=client, template=template,
-            title=(data.get("title") or f"{client.display_name}: {q.enquiry.service_type}").strip(),
-            is_large=bool(data.get("is_large")), stage="quoted", start_date=q.enquiry.event_date,
-            budget=q.total,
+            quotation=q, enquiry=e, client=client, template=template,
+            title=(data.get("title") or f"{client.display_name}: {e.service_type}").strip(),
+            is_large=bool(data.get("is_large")), stage="quoted", start_date=e.event_date,
+            budget=q.total, **request_details(e),
         )
+        if e.status != "accepted":
+            e.status = "accepted"
+            e.save(update_fields=["status", "updated_at"])
         audit(actor, "created project from quotation", f"project {p.id}")
     return p
 

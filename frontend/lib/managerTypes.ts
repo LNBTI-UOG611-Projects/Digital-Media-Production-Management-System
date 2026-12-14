@@ -59,6 +59,9 @@ export type ProjectDetailData = Omit<ProjectRow, "roles_total" | "roles_filled">
   /** Set when the project was cancelled. */
   cancel_reason: string;
   from_quotation: boolean;
+  quotation_id: number | null;
+  /** The client's booking or quotation request this project came from. */
+  request: { id: number; kind_label: string; service: string; created_at: string } | null;
   /** Delivered, paid, closed or cancelled: roles, crew and money are read-only. */
   locked: boolean;
   /** Closed or cancelled: nothing can change. */

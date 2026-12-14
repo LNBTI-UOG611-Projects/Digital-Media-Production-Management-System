@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.clients.models import Client, ClientContact
-from apps.sales.models import AddOn, Package, Quotation
+from apps.sales.models import AddOn, Enquiry, Package, Quotation
 
 from ..common import find
 from ..exceptions import RuleViolation
@@ -59,7 +59,7 @@ class ContactViewSet(ManagerViewSet):
 
 
 class QuotationViewSet(ManagerViewSet):
-    """quotations/ (GET ?status=&client=&q=, POST draft), quotations/<pk>/ (GET, PATCH draft), send/, decision/, options/."""
+    """quotations/ (GET ?status=&client=&q=, POST draft for a client or a request), quotations/<pk>/ (GET, PATCH draft), send/, decision/, options/."""
     queryset = Quotation.objects.all()
     filterset_class = QuotationFilter
 
@@ -79,6 +79,10 @@ class QuotationViewSet(ManagerViewSet):
         })
 
     def create(self, request):
+        """{"enquiry": id, ...} quotes a client's request; otherwise {"client": id, ...} starts a fresh one."""
+        if request.data.get("enquiry"):
+            q = quotations.quote_request(find(Enquiry, request.data["enquiry"]), request.data, request.user)
+            return Response({"id": q.id, "total": q.total}, status=201)
         if not request.data.get("client"):
             raise RuleViolation("Choose a client.", field="client", code="required")
         q = quotations.create_quotation(find(Client, request.data["client"]), request.data, request.user)

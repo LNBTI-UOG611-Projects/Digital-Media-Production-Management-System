@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { requestNotes, type BookingRow } from "@/components/manager/BookingsPage";
 import { Badge, statusTone } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
 import { Combobox } from "@/components/ui/Combobox";
@@ -75,13 +76,18 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
   const [search, setSearch] = useState("");
   const { data, error, loading } = useApi<ClientOptions>(`/manager/projects/clients/?${new URLSearchParams({ q: search.trim() })}`);
   const [form, setForm] = useState({ client: "", title: "", start_date: "", end_date: "", location: "", budget: "", notes: "", template: "", is_large: false });
+  // The chosen client's open bookings / quotation requests. The project must be made from one of them ("<id>") or marked separate.
+  const requests = useApi<{ results: BookingRow[] }>(form.client ? `/manager/bookings/?client=${form.client}&show=open` : null);
+  const openRequests = (requests.data?.results ?? []).filter((r) => r.can_make_project);
+  const [source, setSource] = useState("");
   const act = useAction();
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
   const err = (k: string) => act.fields[k]?.[0];
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const out = await act.run(() => apiPost<{ id: number }>("/manager/projects/", { ...form, client: Number(form.client), template: form.template || null }));
+    const link = openRequests.length > 0 && source !== "separate" ? { enquiry: Number(source) } : { no_request: true };
+    const out = await act.run(() => apiPost<{ id: number }>("/manager/projects/", { ...form, client: Number(form.client), template: form.template || null, ...link }));
     if (out) { onClose(); router.push(`/manager/projects/${out.id}`); }
   }
 
@@ -91,7 +97,7 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
       <Field label="Client" htmlFor="client" error={err("client")} hint={form.client ? undefined : "Type a company or contact name, then choose from the list."}>
         <Combobox
           id="client" required placeholder="Search clients…" loading={loading}
-          value={form.client} onChange={(client) => setForm({ ...form, client })}
+          value={form.client} onChange={(client) => { setForm({ ...form, client }); setSource(""); }}
           query={search} onQueryChange={setSearch} emptyText="No clients match"
           options={(data?.results ?? []).map((c) => ({
             value: String(c.id), label: c.name,
@@ -100,6 +106,30 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
         />
       </Field>
       {error && <ErrorBox message={error} />}
+      {openRequests.length > 0 && (
+        <fieldset className="space-y-2 rounded-xl border border-burgundy bg-peach/20 p-4">
+          <legend className="px-1 text-sm font-semibold text-charcoal">This client has {openRequests.length} open request{openRequests.length === 1 ? "" : "s"}. Is this project one of them?</legend>
+          {openRequests.map((r) => (
+            <label key={r.id} className="flex items-start gap-2 text-sm">
+              <input type="radio" name="np-source" value={r.id} checked={source === String(r.id)} className="mt-1 h-4 w-4 accent-burgundy"
+                onChange={() => {
+                  setSource(String(r.id));
+                  // fill in what is still empty from the request
+                  setForm((f) => ({ ...f, title: f.title || `${r.client.name}: ${r.service}`, start_date: f.start_date || (r.event_date ?? ""),
+                    location: f.location || r.location, budget: f.budget || (r.budget ?? ""), notes: f.notes || requestNotes(r) }));
+                }} />
+              <span>
+                Yes, {r.kind_label.toLowerCase()} #{r.id}: <span className="font-semibold">{r.service}</span>
+                <span className="block text-xs text-muted">Sent {fmtDate(r.created_at)}{r.event_date ? ` · date ${fmtDate(r.event_date)}` : ""}{r.budget ? ` · budget ${money(r.budget)}` : ""}. It will be marked accepted and linked to the project.</span>
+              </span>
+            </label>
+          ))}
+          <label className="flex items-start gap-2 text-sm">
+            <input type="radio" name="np-source" value="separate" checked={source === "separate"} onChange={() => setSource("separate")} className="mt-1 h-4 w-4 accent-burgundy" />
+            <span>No, this is a separate job<span className="block text-xs text-muted">The requests stay open on the Bookings page.</span></span>
+          </label>
+        </fieldset>
+      )}
       <Field label="Project title" htmlFor="np-title" error={err("title")}><Input id="np-title" value={form.title} onChange={set("title")} required /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Start date" htmlFor="np-start" error={err("start_date")}><Input id="np-start" type="date" value={form.start_date} onChange={set("start_date")} /></Field>
@@ -120,10 +150,10 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
         <input type="checkbox" checked={form.is_large} onChange={(e) => setForm({ ...form, is_large: e.target.checked })} className="h-4 w-4 accent-burgundy" />
         Hire freelancers
       </label>
-      {/* <p className="text-xs text-muted">The project starts at Quoted. It still needs a paid deposit (or the owner&apos;s waiver) to be confirmed.</p> */}
+      <p className="text-xs text-muted">There is no quotation, so the project starts at Quoted and you write the deposit invoice yourself (the suggestion is half the budget). It needs a paid deposit, or the owner&apos;s waiver, to be confirmed.</p>
       <div className="flex justify-end gap-2">
         <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
-        <Btn type="submit" disabled={!form.client || !form.title.trim() || act.busy}>{act.busy ? "Creating…" : "Create project"}</Btn>
+        <Btn type="submit" disabled={!form.client || !form.title.trim() || act.busy || requests.loading || (openRequests.length > 0 && !source)}>{act.busy ? "Creating…" : "Create project"}</Btn>
       </div>
     </form>
   );

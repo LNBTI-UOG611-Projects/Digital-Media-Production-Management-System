@@ -1,4 +1,5 @@
 from apps.assignments.models import Assignment, Task
+from apps.clients.models import Client
 from apps.deliverables.models import Deliverable
 from apps.finance.models import Invoice
 from apps.sales.models import Enquiry, Quotation
@@ -73,6 +74,45 @@ class ProjectTests(ManagerCase):
         self.assertEqual((p.stage, p.is_large, p.client_id, p.start_date), ("quoted", True, self.company.id, DAY))
         self.assertEqual(self.post("projects/from-quotation/", {"quotation": q.id}).status_code, 400)
         self.assertEqual(self.get("projects/quotations/").data["results"], [])
+
+    def test_quotation_project_keeps_the_request_details_and_link(self):
+        enquiry = Enquiry.objects.create(client=self.company, service_type="Videography", event_date=DAY, location="Galle Fort",
+                                         details="Two cameras.", brief="Warm, candid.", reference_links="https://a.example\n\nhttps://b.example")
+        q = Quotation.objects.create(enquiry=enquiry, total=100, status="accepted")
+        r = self.post("projects/from-quotation/", {"quotation": q.id})
+        p = self.large.__class__.objects.get(pk=r.data["id"])
+        self.assertEqual((p.enquiry_id, p.location), (enquiry.id, "Galle Fort"))
+        for part in ("Two cameras.", "Warm, candid.", "https://a.example", "https://b.example"):
+            self.assertIn(part, p.notes)
+        enquiry.refresh_from_db()
+        self.assertEqual(enquiry.status, "accepted")
+        data = self.get(f"projects/{p.id}/").data
+        self.assertEqual((data["quotation_id"], data["request"]["id"]), (q.id, enquiry.id))
+
+    def test_project_without_quotation_checks_the_clients_open_requests(self):
+        booking = Enquiry.objects.create(client=self.company, kind="booking", service_type="Photography", event_date=DAY)
+        Enquiry.objects.create(client=self.company, kind="inquiry", service_type="Question")  # questions don't count
+        body = {"client": self.company.id, "title": "Walk-in shoot"}
+        r = self.post("projects/", body)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual([x["id"] for x in r.data["open_requests"]], [booking.id])
+        # made from the booking: linked, and the booking is closed so it cannot become a second project
+        r = self.post("projects/", {**body, "enquiry": booking.id})
+        self.assertEqual(r.status_code, 201)
+        booking.refresh_from_db()
+        self.assertEqual((booking.status, self.large.__class__.objects.get(pk=r.data["id"]).enquiry_id), ("accepted", booking.id))
+        self.assertEqual(self.post(f"bookings/{booking.id}/project/").status_code, 400)
+        # no open requests left, so a separate project goes straight through
+        self.assertEqual(self.post("projects/", body).status_code, 201)
+
+    def test_separate_project_and_other_clients_requests(self):
+        booking = Enquiry.objects.create(client=self.company, kind="booking", service_type="Photography")
+        r = self.post("projects/", {"client": self.company.id, "title": "Separate job", "no_request": True})
+        self.assertEqual(r.status_code, 201)
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "new")  # left open on purpose
+        other = Client.objects.create(client_type="company", company_name="Other Co")
+        self.assertEqual(self.post("projects/", {"client": other.id, "title": "x", "enquiry": booking.id}).status_code, 400)
 
     def test_tasks(self):
         r = self.post(f"projects/{self.small.id}/tasks/", {"title": "Book location", "due_date": "2026-12-01"})

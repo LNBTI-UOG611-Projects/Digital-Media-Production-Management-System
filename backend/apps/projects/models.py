@@ -22,6 +22,9 @@ class Project(TimeStampedModel):
         CANCELLED = "cancelled"  # archived: not part of the normal pipeline
 
     quotation = models.OneToOneField("sales.Quotation", null=True, blank=True, on_delete=models.SET_NULL, related_name="project")
+    # The client request (booking or quotation request) the project came from. Set for projects made from a booking
+    # and from a quotation (its enquiry); empty for walk-in projects with no request.
+    enquiry = models.ForeignKey("sales.Enquiry", null=True, blank=True, on_delete=models.SET_NULL, related_name="projects")
     client = models.ForeignKey("clients.Client", on_delete=models.PROTECT, related_name="projects")
     template = models.ForeignKey(ProjectTemplate, null=True, blank=True, on_delete=models.SET_NULL)
     title = models.CharField(max_length=255)
