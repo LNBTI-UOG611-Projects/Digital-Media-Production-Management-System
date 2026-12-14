@@ -90,8 +90,8 @@ class ProjectTests(ManagerCase):
         self.assertEqual((data["quotation_id"], data["request"]["id"]), (q.id, enquiry.id))
 
     def test_project_without_quotation_checks_the_clients_open_requests(self):
-        booking = Enquiry.objects.create(client=self.company, kind="booking", service_type="Photography", event_date=DAY)
-        Enquiry.objects.create(client=self.company, kind="inquiry", service_type="Question")  # questions don't count
+        booking = Enquiry.objects.create(client=self.company, request_type="booking", service_type="Photography", event_date=DAY)
+        Enquiry.objects.create(client=self.company, request_type="inquiry", service_type="Question")  # questions don't count
         body = {"client": self.company.id, "title": "Walk-in shoot"}
         r = self.post("projects/", body)
         self.assertEqual(r.status_code, 400)
@@ -106,7 +106,7 @@ class ProjectTests(ManagerCase):
         self.assertEqual(self.post("projects/", body).status_code, 201)
 
     def test_separate_project_and_other_clients_requests(self):
-        booking = Enquiry.objects.create(client=self.company, kind="booking", service_type="Photography")
+        booking = Enquiry.objects.create(client=self.company, request_type="booking", service_type="Photography")
         r = self.post("projects/", {"client": self.company.id, "title": "Separate job", "no_request": True})
         self.assertEqual(r.status_code, 201)
         booking.refresh_from_db()

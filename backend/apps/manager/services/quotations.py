@@ -79,7 +79,7 @@ def quote_request(enquiry: Enquiry, data, actor) -> Quotation:
     items = parse_items(data.get("items"), catalog())
     with transaction.atomic():
         e = Enquiry.objects.select_for_update().select_related("client").get(pk=enquiry.pk)
-        if e.kind == Enquiry.Kind.INQUIRY:
+        if e.request_type == Enquiry.RequestType.INQUIRY:
             raise RuleViolation("A question cannot be quoted. Ask the client to send a booking or quotation request.", code="not_quotable")
         if e.status not in OPEN_REQUEST:
             raise RuleViolation(f"This request is {e.get_status_display().lower()}, so it cannot get a new quotation.", code="closed")
@@ -95,7 +95,7 @@ def quote_request(enquiry: Enquiry, data, actor) -> Quotation:
         q = Quotation.objects.create(enquiry=e, version=last + 1, expiry=header["expiry"], status="draft", created_by=actor)
         _save_items(q, items)
         q.save(update_fields=["total", "updated_at"])
-        audit(actor, f"drafted a quotation for {e.get_kind_display().lower()} #{e.pk} from {client_name(e.client)} ({q.total})",
+        audit(actor, f"drafted a quotation for {e.get_request_type_display().lower()} #{e.pk} from {client_name(e.client)} ({q.total})",
               f"quotation {q.id}")
     return q
 

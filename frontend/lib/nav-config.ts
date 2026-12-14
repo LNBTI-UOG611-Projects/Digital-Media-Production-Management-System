@@ -55,6 +55,7 @@ export const navConfig: Record<Role, NavSection[]> = {
     {
       title: "Sales and projects",
       items: [
+        { id: "enquiries", label: "Booking requests", path: "/manager/enquiries", icon: "Inbox" },
         { id: "clients", label: "Clients", path: "/manager/clients", icon: "Building2" },
         { id: "bookings", label: "Bookings", path: "/manager/bookings", icon: "Inbox" },
         { id: "quotations", label: "Quotations", path: "/manager/quotations", icon: "FileText" },

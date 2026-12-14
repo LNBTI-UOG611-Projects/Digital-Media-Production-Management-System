@@ -103,7 +103,7 @@ export default function ProjectDetail({ id }: { id: string }) {
               {d.quotation_id
                 ? <Link href={`/manager/quotations/${d.quotation_id}`} className="text-burgundy hover:underline">Accepted quotation</Link>
                 : "No quotation"}
-              {d.request && <span className="block text-xs text-muted">From {d.request.kind_label.toLowerCase()} #{d.request.id} · {d.request.service} · sent {fmtDate(d.request.created_at)}</span>}
+              {d.request && <span className="block text-xs text-muted">From {d.request.request_type_label.toLowerCase()} #{d.request.id} · {d.request.service} · sent {fmtDate(d.request.created_at)}</span>}
             </dd>
           </div>
           <div className="sm:col-span-3"><dt className="text-xs uppercase tracking-wider text-muted">Notes</dt><dd className="whitespace-pre-line text-charcoal">{d.notes || "No notes"}</dd></div>

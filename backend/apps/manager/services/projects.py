@@ -65,7 +65,7 @@ OPEN_REQUEST = ("new", "in_review", "info_requested")
 def open_requests(client):
     """The client's bookings and quotation requests still waiting for an answer (questions are left out)."""
     from apps.sales.models import Enquiry
-    return list(Enquiry.objects.filter(client=client, status__in=OPEN_REQUEST).exclude(kind="inquiry").order_by("-created_at", "-id"))
+    return list(Enquiry.objects.filter(client=client, status__in=OPEN_REQUEST).exclude(request_type="inquiry").order_by("-created_at", "-id"))
 
 
 def request_details(e) -> dict:
@@ -79,10 +79,10 @@ def _claim_request(enquiry_id, client):
     """Lock the client's open booking / quotation request so it can become this project, or refuse."""
     from apps.sales.models import Enquiry
     e = find(Enquiry.objects.select_for_update(), enquiry_id)
-    what = e.get_kind_display().lower()
+    what = e.get_request_type_display().lower()
     if e.client_id != client.id:
         raise RuleViolation("This request is from a different client.", field="enquiry", code="wrong_client")
-    if e.kind == "inquiry":
+    if e.request_type == "inquiry":
         raise RuleViolation("A question cannot become a project.", field="enquiry", code="not_bookable")
     if e.status == "accepted":
         raise RuleViolation(f"This {what} already has a project.", field="enquiry", code="duplicate")
@@ -112,7 +112,7 @@ def create_project(data, actor) -> Project:
             raise RuleViolation(
                 f"{client.display_name} has {n} open request{'' if n == 1 else 's'}. Make the project from one, or confirm it is separate.",
                 field="enquiry", code="open_requests",
-                extra={"open_requests": [{"id": e.id, "kind_label": e.get_kind_display(), "service": e.service_type,
+                extra={"open_requests": [{"id": e.id, "request_type_label": e.get_request_type_display(), "service": e.service_type,
                                           "event_date": e.event_date, "created_at": e.created_at} for e in pending]})
     with transaction.atomic():
         e = _claim_request(data["enquiry"], client) if data.get("enquiry") else None
@@ -126,7 +126,7 @@ def create_project(data, actor) -> Project:
         if e:
             e.status = "accepted"
             e.save(update_fields=["status", "updated_at"])
-            audit(actor, f"created project from {e.get_kind_display().lower()} #{e.pk} for {client.display_name}", f"project {p.id}")
+            audit(actor, f"created project from {e.get_request_type_display().lower()} #{e.pk} for {client.display_name}", f"project {p.id}")
         else:
             audit(actor, f"created project without a quotation for {client.display_name}", f"project {p.id}")
     return p

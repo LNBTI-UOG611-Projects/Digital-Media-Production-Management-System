@@ -119,7 +119,7 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
                     location: f.location || r.location, budget: f.budget || (r.budget ?? ""), notes: f.notes || requestNotes(r) }));
                 }} />
               <span>
-                Yes, {r.kind_label.toLowerCase()} #{r.id}: <span className="font-semibold">{r.service}</span>
+                Yes, {r.request_type_label.toLowerCase()} #{r.id}: <span className="font-semibold">{r.service}</span>
                 <span className="block text-xs text-muted">Sent {fmtDate(r.created_at)}{r.event_date ? ` · date ${fmtDate(r.event_date)}` : ""}{r.budget ? ` · budget ${money(r.budget)}` : ""}. It will be marked accepted and linked to the project.</span>
               </span>
             </label>

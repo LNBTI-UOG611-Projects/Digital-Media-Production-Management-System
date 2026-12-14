@@ -96,7 +96,7 @@ function DashboardView({ d }: { d: ClientDashboard }) {
                   <span>
                     Pay {label(i.type)} invoice #{i.id} ({money(i.balance)}) <StatusBadge status={i.status} />
                   </span>
-                  <Link href="/client/invoices" className="shrink-0 text-burgundy hover:underline">Pay</Link>
+                  <Link href={`/client/invoices/${i.id}`} className="shrink-0 text-burgundy hover:underline">Pay</Link>
                 </li>
               ))}
             </ul>

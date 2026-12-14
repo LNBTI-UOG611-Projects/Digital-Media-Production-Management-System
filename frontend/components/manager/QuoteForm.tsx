@@ -13,7 +13,7 @@ import { useAction, useApi } from "@/lib/useApiClient";
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 /** A client's booking or quotation request that the new quotation answers. */
-export type QuoteRequest = { id: number; kind_label: string; client: { id: number; name: string }; service: string; event_date: string | null };
+export type QuoteRequest = { id: number; request_type_label: string; client: { id: number; name: string }; service: string; event_date: string | null };
 
 /**
  * Create a draft quotation (quote omitted) or edit a draft. "Save & send" saves, then sends it to the client.
@@ -58,7 +58,7 @@ export default function QuoteForm({ quote, clientId, request, onClose, onDone }:
   const sendError = savedId && !quote && act.error ? " The draft was saved; fix the problem and try again." : "";
 
   return (
-    <Modal title={quote ? "Edit draft quotation" : request ? `Quote ${request.kind_label.toLowerCase()} #${request.id}` : "New quotation"} onClose={close} wide>
+    <Modal title={quote ? "Edit draft quotation" : request ? `Quote ${request.request_type_label.toLowerCase()} #${request.id}` : "New quotation"} onClose={close} wide>
       {loading && !data && <Loading />}
       {error && <ErrorBox message={error} />}
       {data && (

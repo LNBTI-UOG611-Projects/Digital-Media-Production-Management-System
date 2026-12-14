@@ -17,9 +17,9 @@ import { apiPost } from "@/lib/apiClient";
 import { fmtDate, money } from "@/lib/format";
 import { useAction, useApi } from "@/lib/useApiClient";
 
-type Kind = "booking" | "quotation" | "inquiry";
+type RequestType = "booking" | "quotation" | "inquiry";
 export type BookingRow = {
-  id: number; kind: Kind; kind_label: string; status: string; status_label: string;
+  id: number; request_type: RequestType; request_type_label: string; status: string; status_label: string;
   client: { id: number; name: string };
   contact: { name: string; email: string; phone: string } | null;
   service: string; event_date: string | null; budget: string | null; location: string;
@@ -36,7 +36,7 @@ export type BookingRow = {
 /** The request's details, brief and reference links as project notes (the backend builds the same text). */
 export const requestNotes = (b: Pick<BookingRow, "details" | "brief" | "references">) =>
   [b.details, b.brief, b.references.length ? `Reference links:\n${b.references.join("\n")}` : ""].filter(Boolean).join("\n\n");
-type Data = { results: BookingRow[]; open: Record<Kind, number>; templates: { id: number; name: string }[] };
+type Data = { results: BookingRow[]; open: Record<RequestType, number>; templates: { id: number; name: string }[] };
 
 const KINDS = ["booking", "quotation", "inquiry", ""] as const;
 const KIND_LABEL: Record<(typeof KINDS)[number], string> = { booking: "Bookings", quotation: "Quotation requests", inquiry: "Questions", "": "All" };
@@ -48,7 +48,7 @@ export default function BookingsPage() {
   const [showAll, setShowAll] = useState(false);
   const [q, setQ] = useState("");
   const [starting, setStarting] = useState<BookingRow | null>(null);
-  const params = new URLSearchParams({ ...(kind ? { kind } : {}), show: showAll ? "all" : "open", ...(q.trim() ? { q: q.trim() } : {}) });
+  const params = new URLSearchParams({ ...(kind ? { request_type: kind } : {}), show: showAll ? "all" : "open", ...(q.trim() ? { q: q.trim() } : {}) });
   const { data, error, loading, reload } = useApi<Data>(`/manager/bookings/?${params}`);
 
   const tabLabel = (k: (typeof KINDS)[number]) => {
@@ -79,7 +79,7 @@ export default function BookingsPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold text-burgundy">
-                    {b.service || b.kind_label} <span className="text-xs font-normal text-muted">#{b.id} · {b.kind_label}</span>
+                    {b.service || b.request_type_label} <span className="text-xs font-normal text-muted">#{b.id} · {b.request_type_label}</span>
                   </p>
                   <p className="text-sm">
                     <Link href={`/manager/clients/${b.client.id}`} className="hover:underline">{b.client.name}</Link>

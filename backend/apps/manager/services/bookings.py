@@ -11,16 +11,16 @@ from ..common import full_name
 from .clients import client_name
 from .projects import create_project, request_details
 
-KINDS = [k for k, _ in Enquiry.Kind.choices]
+TYPES = [t for t, _ in Enquiry.RequestType.choices]
 OPEN = (Enquiry.Status.NEW, Enquiry.Status.IN_REVIEW, Enquiry.Status.INFO_REQUESTED)
 
 
 def rows(params):
-    """?kind=booking|quotation|inquiry  ?show=open|all (default open)  ?client=id  ?q= client, contact, service or #id."""
+    """?request_type=booking|quotation|inquiry  ?show=open|all (default open)  ?client=id  ?q= client, contact, service or #id."""
     qs = (Enquiry.objects.select_related("client").prefetch_related("client__contacts__user", "quotations", "projects")
           .order_by("-created_at", "-id"))
-    if params.get("kind") in KINDS:
-        qs = qs.filter(kind=params["kind"])
+    if params.get("request_type") in TYPES:
+        qs = qs.filter(request_type=params["request_type"])
     if str(params.get("client") or "").isdigit():
         qs = qs.filter(client_id=int(params["client"]))
     if params.get("show", "open") != "all":
@@ -37,9 +37,9 @@ def rows(params):
 
 
 def open_counts():
-    counts = {k: 0 for k in KINDS}
-    for kind in Enquiry.objects.filter(status__in=OPEN).values_list("kind", flat=True):
-        counts[kind] = counts.get(kind, 0) + 1
+    counts = {t: 0 for t in TYPES}
+    for t in Enquiry.objects.filter(status__in=OPEN).values_list("request_type", flat=True):
+        counts[t] = counts.get(t, 0) + 1
     return counts
 
 
@@ -48,7 +48,7 @@ def row(e: Enquiry) -> dict:
     draft = max((q for q in e.quotations.all() if q.status in ("draft", "pending_approval")), key=lambda q: q.version, default=None)
     first = contacts[0].user if contacts else None
     return {
-        "id": e.id, "kind": e.kind, "kind_label": e.get_kind_display(), "status": e.status, "status_label": e.get_status_display(),
+        "id": e.id, "request_type": e.request_type, "request_type_label": e.get_request_type_display(), "status": e.status, "status_label": e.get_status_display(),
         "client": {"id": e.client_id, "name": client_name(e.client, contacts)},
         "contact": {"name": full_name(first), "email": first.email, "phone": first.phone} if first else None,
         "service": e.service_type, "event_date": e.event_date, "budget": e.budget, "location": e.location,
@@ -63,7 +63,7 @@ def row(e: Enquiry) -> dict:
 
 
 def can_make_project(e: Enquiry) -> bool:
-    return e.kind != Enquiry.Kind.INQUIRY and e.status in OPEN
+    return e.request_type != Enquiry.RequestType.INQUIRY and e.status in OPEN
 
 
 def project_from_booking(e: Enquiry, data, actor):

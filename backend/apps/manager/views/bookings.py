@@ -9,7 +9,7 @@ from .base import ManagerViewSet
 
 
 class BookingViewSet(ManagerViewSet):
-    """bookings/ (GET ?kind=&show=open|all&q=), bookings/<pk>/ (GET), bookings/<pk>/project/ (POST: start a project)."""
+    """bookings/ (GET ?request_type=&show=open|all&q=), bookings/<pk>/ (GET), bookings/<pk>/project/ (POST: start a project)."""
     queryset = Enquiry.objects.all()
 
     def list(self, request):

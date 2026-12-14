@@ -128,7 +128,7 @@ def service_types(request):
 
 class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
                      viewsets.GenericViewSet):
-    """Enquiry review. The owner acts on enquiries; the manager may only read them.
+    """Enquiry review. The owner and the manager both accept or decline requests (status); the rest is the owner's.
 
     GET   /api/enquiries/                 ?status=new,in_review  ?service_type=  ?search=
     GET   /api/enquiries/counts/          how many enquiries are in each status
@@ -138,7 +138,8 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
                                           a request taken by phone or in person; starts in review, ready to quote
     GET   /api/enquiries/clients/         every client, for choosing one when adding an enquiry
     PATCH /api/enquiries/{id}/            {internal_note}
-    PATCH /api/enquiries/{id}/status/     {status, reason}  start review, decline (reason required) or reopen
+    PATCH /api/enquiries/{id}/status/     {status, reason}  accept (new -> in_review), decline (reason required) or
+                                          reopen. Owner or manager; the client is told when it is accepted or declined.
     POST  /api/enquiries/{id}/request-info/ {message}       ask the client a question; they are notified
     """
     serializer_class = EnquirySerializer
@@ -146,10 +147,13 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
     OPEN = (Enquiry.Status.NEW, Enquiry.Status.IN_REVIEW, Enquiry.Status.INFO_REQUESTED)
 
     def get_permissions(self):
-        return [IsOwnerOrManager()] if self.request.method in ("GET", "HEAD", "OPTIONS") else [IsOwner()]
+        if self.request.method in ("GET", "HEAD", "OPTIONS") or self.action == "status":
+            return [IsOwnerOrManager()]
+        return [IsOwner()]
 
     def get_queryset(self):
-        qs = (Enquiry.objects.select_related("client", "reviewed_by")
+        qs = (Enquiry.objects.select_related("client", "reviewed_by", "package")
+              .prefetch_related("addons")
               .prefetch_related(Prefetch("client__contacts", ClientContact.objects.select_related("user").order_by("id")),
                                 "quotations")
               .order_by("-created_at", "-id"))
@@ -231,9 +235,10 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
         audit.record(self.request.user, f"{text} enquiry #{enquiry.pk}: {enquiry.service_type} for {enquiry.client}",
                      "enquiry")
 
-    def _tell_client(self, enquiry, message):
+    def _tell_client(self, enquiry, message, title=""):
         Notification.objects.bulk_create(
-            Notification(user=c.user, message=message) for c in enquiry.client.contacts.all())
+            Notification(user=c.user, message=message, title=title, kind="enquiry", link="/client")
+            for c in enquiry.client.contacts.all())
 
     def _reviewed(self, enquiry):
         enquiry.reviewed_by = self.request.user
@@ -246,7 +251,9 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
     @action(detail=True, methods=["patch"])
     @transaction.atomic
     def status(self, request, pk=None):
-        enquiry = self.get_object()
+        self.get_object()  # 404 / permission checks
+        # Locked, so an owner and a manager answering the same request at once cannot both act on it.
+        enquiry = Enquiry.objects.select_for_update().select_related("client").get(pk=pk)
         s = EnquiryStatusSerializer(enquiry, data=request.data)
         s.is_valid(raise_exception=True)
         target, reason = s.validated_data["status"], s.validated_data["reason"]
@@ -256,13 +263,19 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
         if target == Enquiry.Status.DECLINED:
             enquiry.decline_reason = reason
             self._tell_client(enquiry, f"We are sorry, we cannot take on your {enquiry.service_type.lower()} enquiry "
-                                       f"(#{enquiry.pk}). {reason}")
+                                       f"(#{enquiry.pk}). {reason}", title="Request declined")
             self._log(enquiry, "declined")
         elif was == Enquiry.Status.DECLINED:
             enquiry.decline_reason = ""
             self._log(enquiry, "reopened")
         elif was == Enquiry.Status.INFO_REQUESTED:
             self._log(enquiry, "resumed review of")
+        elif was == Enquiry.Status.NEW:
+            what = enquiry.get_request_type_display().lower()
+            self._tell_client(enquiry, f"Good news: we have accepted your {what} for {enquiry.service_type.lower()} "
+                                       f"(#{enquiry.pk}). We will send you a quotation shortly.",
+                              title="Request accepted")
+            self._log(enquiry, "accepted")
         else:
             self._log(enquiry, "started review of")
         enquiry.save()

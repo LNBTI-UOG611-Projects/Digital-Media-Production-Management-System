@@ -92,10 +92,15 @@ class EnquirySerializer(serializers.ModelSerializer):
     reviewed_by = serializers.SerializerMethodField()
     quotation_count = serializers.SerializerMethodField()
     latest_quotation = serializers.SerializerMethodField()
+    request_type_label = serializers.CharField(source="get_request_type_display", read_only=True)
+    package = serializers.SerializerMethodField()
+    addons = serializers.SerializerMethodField()
 
     class Meta:
         model = Enquiry
-        fields = ("id", "client", "contact", "source", "kind", "service_type", "event_date", "budget", "details", "status",
+        
+        fields = ("id", "client", "contact", "source", "request_type", "request_type_label", "package", "addons",
+                  "service_type", "event_date", "budget", "details", "location", "reference_links", "status",
                   "status_label", "internal_note", "info_request", "decline_reason", "reviewed_by", "reviewed_at",
                   "quotation_count", "latest_quotation", "created_at", "updated_at")
         read_only_fields = tuple(f for f in fields if f != "internal_note")
@@ -116,6 +121,13 @@ class EnquirySerializer(serializers.ModelSerializer):
             return None
         u = contacts[0].user
         return {"name": _person(u), "email": u.email, "phone": u.phone, "position": contacts[0].position}
+
+    def get_package(self, obj):
+        p = obj.package
+        return {"id": p.pk, "name": p.name, "base_price": str(p.base_price)} if p else None
+
+    def get_addons(self, obj):  # prefetched by the viewset
+        return [{"id": a.pk, "name": a.name, "price": str(a.price)} for a in obj.addons.all()]
 
     def get_reviewed_by(self, obj):
         return _person(obj.reviewed_by) if obj.reviewed_by else None

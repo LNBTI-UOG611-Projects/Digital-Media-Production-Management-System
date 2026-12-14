@@ -10,7 +10,7 @@ from apps.finance.models import Invoice, InvoiceItem, Payment
 
 from ..common import audit, notify_many, to_date, to_money
 from ..exceptions import RuleViolation
-from .money import METHODS, OPEN_INVOICE, balance_of, paid_on_invoice, parse_items, refresh_status, total_of
+from .money import METHODS, OPEN_INVOICE, awaiting_check, balance_of, paid_on_invoice, parse_items, refresh_status, total_of
 
 TYPES = ("deposit", "final")
 NO_NEW_BILLING = ("paid", "closed", "cancelled")  # project stages where invoices can no longer be added or changed
@@ -116,8 +116,8 @@ def cancel_invoice(inv: Invoice, reason_raw, actor) -> Invoice:
         raise RuleViolation("Give a reason for cancelling this invoice.", field="reason", code="reason_required")
     if inv.status == "cancelled":
         raise RuleViolation("This invoice is already cancelled.", code="already_cancelled")
-    if inv.payments.exclude(status="void").exists():
-        raise RuleViolation("Payments are recorded on this invoice. Void them first.", code="has_payments")
+    if inv.payments.exclude(status__in=("void", "rejected")).exists():
+        raise RuleViolation("Payments are recorded on this invoice. Void them (or reject the client's slips) first.", code="has_payments")
     with transaction.atomic():
         inv.status = "cancelled"
         inv.save(update_fields=["status", "updated_at"])
@@ -188,6 +188,8 @@ def edit_payment(p: Payment, data, actor) -> tuple[Payment, str]:
     _ensure_payments_open(inv.project)
     if p.status == "void":
         raise RuleViolation("This payment was voided and cannot be edited.", code="void")
+    if p.status == "rejected":
+        raise RuleViolation("This slip was rejected and cannot be edited.", code="rejected")
     if inv.status == "cancelled":
         raise RuleViolation("This invoice was cancelled.", code="cancelled")
     data = _read_payment(data, p)
@@ -217,6 +219,8 @@ def void_payment(p: Payment, reason_raw, actor) -> tuple[Payment, str]:
         raise RuleViolation("Give a reason for voiding this payment.", field="reason", code="reason_required")
     if p.status == "void":
         raise RuleViolation("This payment is already void.", code="void")
+    if p.status == "rejected":
+        raise RuleViolation("This slip was rejected, so there is nothing to void.", code="rejected")
     if getattr(p, "refund", None):
         raise RuleViolation("This payment has a refund and cannot be voided.", code="refunded")
     with transaction.atomic():
@@ -225,3 +229,48 @@ def void_payment(p: Payment, reason_raw, actor) -> tuple[Payment, str]:
         status = _after_payment_change(inv, f"payment {p.id} voided", actor)
         audit(actor, f"voided a payment of {lkr(p.amount)} on the {inv.type} invoice: {reason}", f"project {inv.project_id}")
     return p, status
+
+
+# ---------------------------------------------------------------- client bank slips
+
+def _ensure_awaiting(p: Payment):
+    if not awaiting_check(p):
+        state = "rejected" if p.status == "rejected" else "voided" if p.status == "void" else "already approved"
+        raise RuleViolation(f"This payment is {state}, so it is not waiting to be checked.", code="not_pending")
+
+
+def approve_payment(p: Payment, actor) -> tuple[Payment, str]:
+    """Approve a client's bank slip: the money has arrived, so it now counts towards the invoice."""
+    inv = p.invoice
+    _ensure_payments_open(inv.project)
+    _ensure_awaiting(p)
+    if inv.status not in OPEN_INVOICE:
+        raise RuleViolation(f"This invoice is {inv.status.replace('_', ' ')}. Reject the slip instead.", code="not_open")
+    balance = balance_of(inv)
+    if p.amount > balance:
+        raise RuleViolation(f"The balance is only {lkr(balance)}. Edit the slip amount or reject it.", field="amount", code="over_balance")
+    with transaction.atomic():
+        p.verified = True
+        p.save(update_fields=["verified", "updated_at"])
+        status = _after_payment_change(inv, f"slip {p.id} approved", actor)
+        audit(actor, f"approved a client bank slip of {lkr(p.amount)} on the {inv.type} invoice", f"project {inv.project_id}")
+        if status != "paid":  # a fully paid invoice already sends its own thank-you
+            notify_many(client_users(inv.project), f"We received your payment of {lkr(p.amount)} for {inv.project.title}. Thank you.",
+                        title="Payment confirmed", kind="payment", link=f"/client/invoices/{inv.id}")
+    return p, status
+
+
+def reject_payment(p: Payment, reason_raw, actor) -> Payment:
+    """Reject a client's bank slip with a reason (e.g. the money never arrived). It is kept and never counts."""
+    inv = p.invoice
+    _ensure_awaiting(p)
+    reason = str(reason_raw or "").strip()
+    if len(reason) < 3:
+        raise RuleViolation("Tell the client why the slip was rejected.", field="reason", code="reason_required")
+    with transaction.atomic():
+        p.status, p.void_reason = "rejected", reason
+        p.save(update_fields=["status", "void_reason", "updated_at"])
+        audit(actor, f"rejected a client bank slip of {lkr(p.amount)} on the {inv.type} invoice: {reason}", f"project {inv.project_id}")
+        notify_many(client_users(inv.project), f"Your payment slip of {lkr(p.amount)} for {inv.project.title} was not accepted: {reason}",
+                    title="Payment slip rejected", kind="payment", link=f"/client/invoices/{inv.id}")
+    return p

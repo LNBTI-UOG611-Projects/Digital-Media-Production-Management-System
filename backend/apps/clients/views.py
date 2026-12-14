@@ -5,18 +5,24 @@ GET   /api/client/projects/                     GET  /api/client/projects/{id}/
 POST  /api/client/deliverables/{id}/approve/    POST /api/client/deliverables/{id}/request-changes/  {comment}
 POST  /api/client/assignments/{id}/rate/        {overall: 1-5, comment}
 GET   /api/client/quotations/                   POST /api/client/quotations/{id}/respond/  {response, reason}
-GET   /api/client/invoices/
+POST  /api/client/enquiries/                    {request_type, service_type, package, addons, title, brief, ...}
+GET   /api/client/invoices/                     GET  /api/client/invoices/{id}/   (lines, payments, bill-to: for printing)
+GET   /api/client/invoices/payment-options/
+POST  /api/client/invoices/{id}/pay/            {amount, card_name, card_number, expiry, cvc}   card, test mode only
+POST  /api/client/invoices/{id}/slips/          {amount, paid_on, reference, slip_link}         bank slip, staff check it
 POST  /api/client/chat/                         {message, session?}   ask the FAQ bot
 GET   /api/client/chat/{session}/               POST /api/client/chat/{session}/handover/
 """
 import re
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -28,16 +34,19 @@ from apps.deliverables.models import Deliverable, DeliverableVersion, ProofComme
 from apps.finance.models import Invoice
 from apps.projects.models import Project, ProjectComment, ProjectRole
 from apps.ratings.models import Rating
-from apps.sales.models import Quotation, QuotationItem
+from apps.sales.models import Enquiry, Quotation, QuotationItem
 from core.notify import notify
 from core.permissions import IsClient
 
+from . import payments
 from .serializers import (
     RATEABLE_STAGES,
     ChangeRequestSerializer,
     ChatInputSerializer,
     ClientDeliverableSerializer,
+    ClientInvoiceDetailSerializer,
     ClientInvoiceSerializer,
+    ClientEnquirySerializer,
     ClientQuotationSerializer,
     ProjectDetailSerializer,
     ProjectListSerializer,
@@ -110,7 +119,7 @@ class DashboardView(ClientViewMixin, APIView):
         ]
         quotes = Quotation.objects.filter(enquiry__client=client, status="sent").select_related("enquiry")
         invoices = ClientInvoiceSerializer(
-            Invoice.objects.filter(project__client=client).exclude(status="paid").select_related("project").prefetch_related("payments"),
+            Invoice.objects.filter(project__client=client).exclude(status__in=("paid", "cancelled")).select_related("project").prefetch_related("payments__refund"),
             many=True,
         ).data
         updates = (
@@ -267,11 +276,77 @@ class QuotationRespondView(ClientViewMixin, APIView):
 
 # ---- Invoices ---------------------------------------------------------------------------
 
-class InvoiceViewSet(ClientViewMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
-    serializer_class = ClientInvoiceSerializer
+class InvoiceViewSet(ClientViewMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    def get_serializer_class(self):
+        return ClientInvoiceSerializer if self.action == "list" else ClientInvoiceDetailSerializer
 
     def get_queryset(self):
-        return Invoice.objects.filter(project__client=self.client).select_related("project").prefetch_related("payments").order_by("-created_at", "-id")
+        return (
+            Invoice.objects.filter(project__client=self.client)
+            .select_related("project__client")
+            .prefetch_related("payments__refund", "items")
+            .order_by("-created_at", "-id")
+        )
+
+    @action(detail=False, url_path="payment-options")
+    def payment_options(self, request):
+        """How clients can pay: card in test mode (with the test cards), and the bank account for transfers."""
+        return Response({
+            "card": {"available": settings.PAYMENTS_TEST_MODE, "test_mode": settings.PAYMENTS_TEST_MODE,
+                     "test_cards": {"success": payments.TEST_CARD_OK, "declined": payments.TEST_CARD_DECLINED}},
+            "bank": settings.BANK_DETAILS,
+        })
+
+    @action(detail=True, methods=["post"])
+    def pay(self, request, pk=None):
+        """Pay by card (test mode): {amount, card_name, card_number, expiry: MM/YY, cvc}."""
+        payment, _ = payments.pay_by_card(self.get_object(), request.data, request.user)
+        return Response({"payment": payment.id, "reference": payment.reference, "invoice": self._fresh(pk)}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    def slips(self, request, pk=None):
+        """Send a bank-transfer slip for checking: {amount, paid_on, reference, slip_link}."""
+        payment = payments.submit_slip(self.get_object(), request.data, request.user)
+        return Response({"payment": payment.id, "invoice": self._fresh(pk)}, status=status.HTTP_201_CREATED)
+
+    def _fresh(self, pk):
+        return ClientInvoiceDetailSerializer(self.get_queryset().get(pk=pk)).data
+
+
+# ---- Requests (enquiries) ----------------------------------------------------------------
+
+REQUEST_TITLES = {
+    Enquiry.RequestType.BOOKING: "New booking request",
+    Enquiry.RequestType.QUOTATION: "New quotation request",
+    Enquiry.RequestType.INQUIRY: "New question from a client",
+}
+
+
+class EnquiryView(ClientViewMixin, APIView):
+    """POST /api/client/enquiries/  send a booking, quotation request or question. Every owner and manager is told,
+    with a link to accept or decline it on their enquiries page."""
+
+    def post(self, request):
+        s = ClientEnquirySerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        data = s.validated_data
+        with transaction.atomic():
+            enquiry = Enquiry.objects.create(
+                client=self.client, source="client_portal", request_type=data["request_type"],
+                service_type=data["service_type"].strip(), package=data.get("package"), event_date=data.get("event_date"),
+                budget=data.get("budget"), details=ClientEnquirySerializer.details_text(data),
+                location=data.get("location", "").strip(), brief=data.get("brief", "").strip(),
+                reference_links=data.get("reference_links", ""),
+            )
+            enquiry.addons.set(data.get("addons") or [])
+            title = REQUEST_TITLES[enquiry.request_type]
+            when = f" on {enquiry.event_date:%d %b %Y}" if enquiry.event_date else ""
+            message = f"{self.client.display_name}: {enquiry.service_type}{when} (#{enquiry.pk}). Please accept or decline it."
+            for role, base in (("owner", "/owner/enquiries"), ("manager", "/manager/enquiries")):
+                notify(User.objects.filter(role=role, is_active=True), message, title=title, kind="enquiry",
+                       link=f"{base}?id={enquiry.pk}")
+        return Response({"id": enquiry.pk, "request_type": enquiry.request_type, "status": enquiry.status},
+                        status=status.HTTP_201_CREATED)
 
 
 # ---- Chatbot ----------------------------------------------------------------------------

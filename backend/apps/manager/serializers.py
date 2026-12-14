@@ -143,7 +143,7 @@ def project_payload(p: Project) -> dict:
         "start_date": p.start_date, "end_date": p.end_date, "location": p.location, "budget": p.budget, "notes": p.notes,
         "cancel_reason": p.cancel_reason, "from_quotation": p.quotation_id is not None, "quotation_id": p.quotation_id,
         # the client request it came from, so the team can trace a booking to its project
-        "request": {"id": p.enquiry_id, "kind_label": p.enquiry.get_kind_display(), "service": p.enquiry.service_type,
+        "request": {"id": p.enquiry_id, "request_type_label": p.enquiry.get_request_type_display(), "service": p.enquiry.service_type,
                     "created_at": p.enquiry.created_at} if p.enquiry_id else None,
         "locked": p.stage in LOCKED_STAGES, "archived": p.stage in ARCHIVED_STAGES,
         "stages": [{"value": s, "label": label(s)} for s in STAGES], "stage_index": -1 if p.stage == CANCELLED else STAGES.index(p.stage),
@@ -333,7 +333,7 @@ class QuotationDetailSerializer(QuotationRowSerializer):
 class PaymentRowSerializer(RawModelSerializer):
     class Meta:
         model = Payment
-        fields = ("id", "amount", "method", "paid_on", "reference", "slip_link", "status", "void_reason", "created_at")
+        fields = ("id", "amount", "method", "paid_on", "reference", "slip_link", "status", "verified", "void_reason", "created_at")
 
 
 class InvoiceItemRowSerializer(RawModelSerializer):

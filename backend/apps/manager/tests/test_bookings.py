@@ -11,18 +11,18 @@ class BookingTests(ManagerCase):
     def setUp(self):
         super().setUp()
         self.day = date.today() + timedelta(days=10)
-        self.booking = Enquiry.objects.create(client=self.company, kind="booking", service_type="Photography", event_date=self.day,
+        self.booking = Enquiry.objects.create(client=self.company, request_type="booking", service_type="Photography", event_date=self.day,
                                               budget=Decimal("80000"), details="Project: Launch shoot\n\nPhotos of the launch.")
-        self.question = Enquiry.objects.create(client=self.company, kind="inquiry", service_type="General inquiry", details="Do you travel?")
-        Enquiry.objects.create(client=self.company, kind="booking", service_type="Videography", status="declined")
+        self.question = Enquiry.objects.create(client=self.company, request_type="inquiry", service_type="General inquiry", details="Do you travel?")
+        Enquiry.objects.create(client=self.company, request_type="booking", service_type="Videography", status="declined")
 
     def test_manager_sees_open_bookings_without_a_quotation(self):
-        data = self.get("bookings/?kind=booking").json()
+        data = self.get("bookings/?request_type=booking").json()
         self.assertEqual([r["id"] for r in data["results"]], [self.booking.id])
         row = data["results"][0]
         self.assertEqual((row["client"]["name"], row["service"], row["quotations"], row["can_make_project"]), ("Test Co", "Photography", 0, True))
         self.assertEqual(data["open"], {"quotation": 0, "booking": 1, "inquiry": 1})
-        self.assertEqual(len(self.get("bookings/?kind=booking&show=all").json()["results"]), 2)
+        self.assertEqual(len(self.get("bookings/?request_type=booking&show=all").json()["results"]), 2)
 
     def test_booking_becomes_a_project_once(self):
         res = self.post(f"bookings/{self.booking.id}/project/", {"title": "Launch shoot"})

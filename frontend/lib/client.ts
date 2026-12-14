@@ -52,15 +52,42 @@ export type Quotation = {
 
 export type Invoice = {
   id: number;
-  type: string; // deposit | final | ...
+  type: string; // deposit | final
   project: number;
   project_title: string;
   amount: string;
-  paid: string;
-  balance: string;
+  paid: string; // confirmed payments less refunds
+  balance: string; // amount - paid
+  pending: string; // bank slips sent but not checked yet
+  payable: string; // what can still be paid now: balance - pending
+  can_pay: boolean;
   due_date: string | null;
-  status: string; // unpaid | pending_verification | paid
+  status: string; // unpaid | partially_paid | paid | cancelled
   created_at: string;
+};
+
+export type InvoicePayment = {
+  id: number;
+  amount: string;
+  method: string; // online | bank_transfer | cash | card | cheque
+  paid_on: string | null;
+  reference: string;
+  slip_link: string;
+  state: "confirmed" | "awaiting_confirmation" | "rejected";
+  note: string; // why a slip was rejected
+  refunded: string | null;
+  created_at: string;
+};
+
+export type InvoiceDetail = Invoice & {
+  items: { id: number; description: string; quantity: string; unit_price: string; amount: string }[];
+  payments: InvoicePayment[];
+  bill_to: { name: string; address: string };
+};
+
+export type PaymentOptions = {
+  card: { available: boolean; test_mode: boolean; test_cards: { success: string; declined: string } };
+  bank: { account_name: string; bank: string; branch: string; account_number: string };
 };
 
 export type ClientDashboard = {
@@ -92,7 +119,32 @@ export const getQuotations = () => apiGet<Quotation[]>("/client/quotations/");
 export const respondToQuotation = (id: number, response: "accepted" | "rejected", reason = "") =>
   apiPost<Quotation>(`/client/quotations/${id}/respond/`, { response, reason });
 
+export type RequestType = "quotation" | "booking" | "inquiry";
+/** Send a booking, quotation request or question. The owner and managers are asked to accept or decline it. */
+export const sendRequest = (body: {
+  request_type: RequestType;
+  service_type: string;
+  package?: number;
+  addons?: number[];
+  title?: string;
+  brief?: string;
+  audience?: string;
+  tone?: string;
+  languages?: string;
+  event_date?: string | null;
+  budget?: string | null;
+  reference_links?: string;
+  message?: string;
+}) => apiPost<{ id: number; request_type: RequestType; status: string }>("/client/enquiries/", body);
+
 export const getInvoices = () => apiGet<Invoice[]>("/client/invoices/");
+export const getInvoice = (id: number) => apiGet<InvoiceDetail>(`/client/invoices/${id}/`);
+export const getPaymentOptions = () => apiGet<PaymentOptions>("/client/invoices/payment-options/");
+/** Card payment, test mode only: the card details go to the API once and are never stored. */
+export const payByCard = (id: number, body: { amount: string; card_name: string; card_number: string; expiry: string; cvc: string }) =>
+  apiPost<{ payment: number; reference: string; invoice: InvoiceDetail }>(`/client/invoices/${id}/pay/`, body);
+export const sendSlip = (id: number, body: { amount: string; paid_on: string; reference: string; slip_link: string }) =>
+  apiPost<{ payment: number; invoice: InvoiceDetail }>(`/client/invoices/${id}/slips/`, body);
 
 export const sendChat = (message: string, session?: number) =>
   apiPost<ChatSession>("/client/chat/", session ? { message, session } : { message });
