@@ -147,7 +147,9 @@ export type QuotationRow = {
 };
 
 /** GET /manager/quotations/:id/ */
-export type QuotationDetailData = QuotationRow & { items: PricedLine[]; contacts: string[] };
+export type QuotationDetailData = QuotationRow & {
+  items: PricedLine[]; contacts: string[]; enquiry_id: number; sent_at: string | null; responded_at: string | null; notes: string;
+};
 
 /** GET /manager/quotations/options/ */
 export type QuotationOptions = {

@@ -62,6 +62,16 @@ class QuotationTests(EditCase):
         self.assertEqual([q["id"] for q in self.get("projects/quotations/").data["results"]], [qid])  # shows in New project
         self.assertEqual(self.post(f"quotations/{qid}/decision/", {"decision": "rejected"}).status_code, 400)
 
+    def test_enquiry_is_quoted_only_after_sending(self):
+        qid = self.draft().data["id"]
+        enquiry = lambda: Quotation.objects.select_related("enquiry").get(pk=qid).enquiry  # noqa: E731
+        self.assertEqual(enquiry().status, "in_review")  # a draft does not make the enquiry quoted
+        self.post(f"quotations/{qid}/send/")
+        self.assertEqual(enquiry().status, "quoted")
+        self.assertIsNotNone(Quotation.objects.get(pk=qid).sent_at)
+        self.post(f"quotations/{qid}/decision/", {"decision": "accepted"})
+        self.assertEqual(enquiry().status, "accepted")
+
     def test_expired_quotation_cannot_be_accepted(self):
         qid = self.draft().data["id"]
         self.post(f"quotations/{qid}/send/")

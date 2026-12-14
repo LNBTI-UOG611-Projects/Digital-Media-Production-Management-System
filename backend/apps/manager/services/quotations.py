@@ -48,14 +48,15 @@ def _client_users(q):
 
 
 def create_quotation(client, data, actor) -> Quotation:
-    """A new draft. The client must be active. An enquiry is created to link the quotation to the client."""
+    """A new draft. The client must be active. An enquiry is created to link the quotation to the client.
+    It stays in review while the quotation is a draft and only becomes 'quoted' once the quotation is sent."""
     if client.status != "active":
         raise RuleViolation("This client is archived. Restore them first.", field="client", code="archived_client")
     header = _read_header(data)
     items = parse_items(data.get("items"), catalog())
     with transaction.atomic():
         enquiry = Enquiry.objects.create(client=client, source="manager", service_type=header["service_type"],
-                                         event_date=header["event_date"], status="quoted")
+                                         event_date=header["event_date"], status=Enquiry.Status.IN_REVIEW)
         q = Quotation.objects.create(enquiry=enquiry, expiry=header["expiry"], status="draft")
         _save_items(q, items)
         q.save(update_fields=["total", "updated_at"])
@@ -94,8 +95,12 @@ def send_quotation(q: Quotation, actor) -> Quotation:
     if expired(q) or q.expiry is None:
         raise RuleViolation("Set a validity date that has not passed before sending.", field="expiry", code="expired")
     with transaction.atomic():
-        q.status = "sent"
-        q.save(update_fields=["status", "updated_at"])
+        q.status, q.sent_at = "sent", timezone.now()
+        q.save(update_fields=["status", "sent_at", "updated_at"])
+        e = q.enquiry
+        if e.status != Enquiry.Status.QUOTED:  # the enquiry counts as quoted only once the client has the quotation
+            e.status = Enquiry.Status.QUOTED
+            e.save(update_fields=["status", "updated_at"])
         audit(actor, f"sent the quotation to {client_name(q.enquiry.client)}", f"quotation {q.id}")
         notify_many(_client_users(q), f"You have a new quotation from Lova for {q.enquiry.service_type}: LKR {q.total:,.2f}, valid until {q.expiry}.")
     return q
@@ -112,8 +117,12 @@ def decide_quotation(q: Quotation, decision, reason_raw, actor) -> Quotation:
         raise RuleViolation("This quotation has expired. Make a new one with a new validity date.", code="expired")
     reason = str(reason_raw or "").strip()
     with transaction.atomic():
-        q.status = decision
-        q.save(update_fields=["status", "updated_at"])
+        q.status, q.responded_at = decision, timezone.now()
+        q.save(update_fields=["status", "responded_at", "updated_at"])
+        # Same rule as the owner's flow: accepted wins the enquiry, rejected sends it back to review.
+        e = q.enquiry
+        e.status = Enquiry.Status.ACCEPTED if decision == "accepted" else Enquiry.Status.IN_REVIEW
+        e.save(update_fields=["status", "updated_at"])
         audit(actor, f"marked the quotation {decision}" + (f": {reason}" if reason else ""), f"quotation {q.id}")
         notify_many(_client_users(q), f"Your quotation for {q.enquiry.service_type} is marked {decision}."
                     + (" We will set up your project next." if decision == "accepted" else ""))

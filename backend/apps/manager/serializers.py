@@ -316,7 +316,7 @@ class QuotationDetailSerializer(QuotationRowSerializer):
     contacts = Method()
 
     class Meta(QuotationRowSerializer.Meta):
-        fields = QuotationRowSerializer.Meta.fields + ("items", "contacts")
+        fields = QuotationRowSerializer.Meta.fields + ("items", "contacts", "enquiry_id", "sent_at", "responded_at", "notes")
 
     def get_items(self, q):
         return QuotationItemRowSerializer(q.items.select_related("package", "addon").order_by("id"), many=True).data
