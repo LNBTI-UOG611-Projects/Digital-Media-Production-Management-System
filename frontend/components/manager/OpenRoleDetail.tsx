@@ -6,6 +6,7 @@ import { Badge, statusTone } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
 import { Card } from "@/components/ui/Card";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { FormModal } from "@/components/ui/FormModal";
 import { Field, FormError, Input } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
@@ -36,6 +37,7 @@ export default function OpenRoleDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<{ kind: "cancel-role" } | { kind: "withdraw"; a: Applicant } | { kind: "uninvite"; inv: Data["invitations"][number] } | null>(null);
   const confirmAct = useAction();
+  const guard = useConfirmedSubmit();
 
   if (!data) return error ? <ErrorBox message={error} onRetry={reload} /> : <Loading />;
   const open = data.status === "open";
@@ -162,7 +164,7 @@ export default function OpenRoleDetail({ id }: { id: string }) {
         <Modal title={`Reject ${rejecting.name}`} onClose={() => setRejecting(null)}>
           <div className="space-y-4">
             <FormError message={act.error} />
-            <Field label="Reason (sent to the freelancer)" htmlFor="why"><Input id="why" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+            <Field label="Reason (sent to the freelancer)" htmlFor="why"><Input id="why" rule="text" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
             <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={() => setRejecting(null)}>Cancel</Btn><Btn onClick={() => decide(rejecting, "reject", { reason })} disabled={act.busy || reason.trim().length < 3}>Reject</Btn></div>
           </div>
         </Modal>
@@ -178,11 +180,16 @@ export default function OpenRoleDetail({ id }: { id: string }) {
                 ))}
               </ul>
               <p className="text-xs text-muted">Each invitation lasts 24 hours. The first person to accept gets the role.</p>
-              <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={() => setInviting(false)}>Cancel</Btn><Btn onClick={sendInvites} disabled={act.busy || picked.length === 0}>Send {picked.length || ""} invitation{picked.length === 1 ? "" : "s"}</Btn></div>
+              <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={() => setInviting(false)}>Cancel</Btn><Btn onClick={(e) => guard.request(e.currentTarget, {
+                title: `Send ${picked.length} invitation${picked.length === 1 ? "" : "s"}?`,
+                message: <p>{data.can_invite.filter((f) => picked.includes(f.id)).map((f) => f.name).join(", ")} {picked.length === 1 ? "is" : "are"} invited and told straight away. The first to accept gets the role.</p>,
+                confirmLabel: "Send",
+              }, sendInvites)} disabled={act.busy || picked.length === 0}>Send {picked.length || ""} invitation{picked.length === 1 ? "" : "s"}</Btn></div>
             </div>
           )}
         </Modal>
       )}
+      {guard.modal}
     </div>
   );
 }

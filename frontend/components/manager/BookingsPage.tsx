@@ -3,11 +3,12 @@
 // A booking or quotation request can be quoted (the quotation stays linked to the request) or become a project straight away.
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import QuoteForm from "@/components/manager/QuoteForm";
 import { Badge, statusTone } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
@@ -15,6 +16,7 @@ import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
 import { apiPost } from "@/lib/apiClient";
 import { fmtDate, money } from "@/lib/format";
+import { SHOW_TEMPLATE_PICKER } from "@/lib/manager";
 import { useAction, useApi } from "@/lib/useApiClient";
 
 type RequestType = "booking" | "quotation" | "inquiry";
@@ -41,12 +43,21 @@ type Data = { results: BookingRow[]; open: Record<RequestType, number>; template
 const KINDS = ["booking", "quotation", "inquiry", ""] as const;
 const KIND_LABEL: Record<(typeof KINDS)[number], string> = { booking: "Bookings", quotation: "Quotation requests", inquiry: "Questions", "": "All" };
 
+/**
+ * /manager/bookings?id=<id> (the link in request notifications) shows just that request, whatever its type or status.
+ * The key resets the filters when another notification link is opened while the page is showing.
+ */
 export default function BookingsPage() {
+  const linked = Number(useSearchParams().get("id")) || null;
+  return <Bookings key={linked ?? "all"} linked={linked} />;
+}
+
+function Bookings({ linked }: { linked: number | null }) {
   const router = useRouter();
   const [quoting, setQuoting] = useState<BookingRow | null>(null);
-  const [kind, setKind] = useState<(typeof KINDS)[number]>("booking");
-  const [showAll, setShowAll] = useState(false);
-  const [q, setQ] = useState("");
+  const [kind, setKind] = useState<(typeof KINDS)[number]>(linked ? "" : "booking");
+  const [showAll, setShowAll] = useState(Boolean(linked));
+  const [q, setQ] = useState(linked ? `#${linked}` : "");
   const [starting, setStarting] = useState<BookingRow | null>(null);
   const params = new URLSearchParams({ ...(kind ? { request_type: kind } : {}), show: showAll ? "all" : "open", ...(q.trim() ? { q: q.trim() } : {}) });
   const { data, error, loading, reload } = useApi<Data>(`/manager/bookings/?${params}`);
@@ -59,6 +70,12 @@ export default function BookingsPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <PageHead title="Bookings" subtitle="Requests clients sent from their portal. Quote a request, or start a project from a booking without a quotation." />
+      {linked && q === `#${linked}` && (
+        <p role="status" className="rounded-xl border border-line border-l-4 border-l-gold bg-white px-4 py-2 text-sm">
+          Showing request #{linked} from your notification.{" "}
+          <Link href="/manager/bookings" className="font-semibold text-burgundy hover:underline">Show all requests</Link>
+        </p>
+      )}
       <Tabs label="Request type" value={kind} onChange={setKind} tabs={KINDS.map((k) => ({ value: k, label: tabLabel(k) }))} />
       <div className="flex flex-wrap items-center gap-4">
         <div className="w-full sm:w-80">
@@ -75,7 +92,7 @@ export default function BookingsPage() {
       {data && (data.results.length === 0 ? <Empty>No requests here.</Empty> : (
         <ul className={`space-y-3 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
           {data.results.map((b) => (
-            <li key={b.id} className="rounded-xl border border-line bg-white p-4">
+            <li key={b.id} className={`rounded-xl border bg-white p-4 ${b.id === linked ? "border-burgundy ring-2 ring-burgundy/30" : "border-line"}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold text-burgundy">
@@ -138,30 +155,39 @@ function StartProject({ booking, templates, onClose }: { booking: BookingRow; te
     template: "", is_large: false,
   });
   const act = useAction();
+  const guard = useConfirmedSubmit();
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
   const err = (k: string) => act.fields[k]?.[0];
 
-  async function save(e: React.FormEvent) {
+  function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    guard.request(e.currentTarget, {
+      title: "Create this project?",
+      message: <p>&ldquo;{form.title}&rdquo; is created for {booking.client.name}, and {booking.request_type_label.toLowerCase()} #{booking.id} is marked accepted and linked to it.</p>,
+      confirmLabel: "Create project",
+    }, save);
+  }
+
+  async function save() {
     const out = await act.run(() => apiPost<{ id: number }>(`/manager/bookings/${booking.id}/project/`, { ...form, template: form.template || null }));
     if (out) { onClose(); router.push(`/manager/projects/${out.id}`); }
   }
 
   return (
     <Modal title={`Start a project for ${booking.client.name}`} onClose={onClose} wide>
-      <form className="space-y-4" onSubmit={save}>
+      <form className="space-y-4" onSubmit={submit} noValidate>
         <FormError message={act.error} />
         <p className="rounded-lg border border-line bg-ivory px-3 py-2 text-xs text-charcoal">
           There is no quotation, so the project starts at Quoted and you write the deposit invoice yourself. Set the budget to the agreed price: the deposit suggestion is half of it.
         </p>
-        <Field label="Project title" htmlFor="bp-title" error={err("title")}><Input id="bp-title" value={form.title} onChange={set("title")} required /></Field>
+        <Field label="Project title" htmlFor="bp-title" error={err("title")}><Input id="bp-title" rule="title" value={form.title} onChange={set("title")} required /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Start date" htmlFor="bp-start" error={err("start_date")}><Input id="bp-start" type="date" value={form.start_date} onChange={set("start_date")} /></Field>
           <Field label="End date" htmlFor="bp-end" error={err("end_date")}><Input id="bp-end" type="date" value={form.end_date} onChange={set("end_date")} /></Field>
-          <Field label="Location" htmlFor="bp-loc"><Input id="bp-loc" value={form.location} onChange={set("location")} /></Field>
-          <Field label="Budget (LKR)" htmlFor="bp-budget" error={err("budget")}><Input id="bp-budget" type="number" min="0" step="0.01" value={form.budget} onChange={set("budget")} /></Field>
+          <Field label="Location" htmlFor="bp-loc"><Input id="bp-loc" rule="title" value={form.location} onChange={set("location")} /></Field>
+          <Field label="Budget (LKR)" htmlFor="bp-budget" error={err("budget")}><Input id="bp-budget" rule="money" type="number" min="0" step="0.01" value={form.budget} onChange={set("budget")} /></Field>
         </div>
-        {templates.length > 0 && (
+        {SHOW_TEMPLATE_PICKER && templates.length > 0 && (
           <Field label="Template (optional)" htmlFor="bp-t">
             <Select id="bp-t" value={form.template} onChange={set("template")}>
               <option value="">No template</option>
@@ -169,7 +195,7 @@ function StartProject({ booking, templates, onClose }: { booking: BookingRow; te
             </Select>
           </Field>
         )}
-        <Field label="Notes" htmlFor="bp-notes"><Textarea id="bp-notes" value={form.notes} onChange={set("notes")} /></Field>
+        <Field label="Notes" htmlFor="bp-notes"><Textarea id="bp-notes" rule="text" value={form.notes} onChange={set("notes")} /></Field>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.is_large} onChange={(e) => setForm({ ...form, is_large: e.target.checked })} className="h-4 w-4 accent-burgundy" />
           Hire freelancers
@@ -179,6 +205,7 @@ function StartProject({ booking, templates, onClose }: { booking: BookingRow; te
           <Btn type="submit" disabled={!form.title.trim() || act.busy}>{act.busy ? "Creating…" : "Create project"}</Btn>
         </div>
       </form>
+      {guard.modal}
     </Modal>
   );
 }

@@ -15,7 +15,8 @@ import { fmtDateYear, moneyExact, titleCase } from "@/lib/format";
 import type { InvoiceDetailData, PaymentRow } from "@/lib/managerTypes";
 import { useAction, useApi } from "@/lib/useApiClient";
 
-type Dialog = { kind: "edit" | "cancel" | "pay" } | { kind: "editPayment" | "voidPayment"; payment: PaymentRow };
+type Dialog = { kind: "edit" | "cancel" | "pay" } | { kind: "editPayment" | "voidPayment" | "approve" | "reject"; payment: PaymentRow };
+const awaiting = (p: PaymentRow) => p.status === "recorded" && !p.verified;
 const linkBtn = "text-burgundy hover:underline focus:outline-none focus-visible:underline";
 
 export default function InvoiceDetail({ id }: { id: string }) {
@@ -31,6 +32,7 @@ export default function InvoiceDetail({ id }: { id: string }) {
   const close = () => setDialog(null);
   const done = (message: string) => { setDialog(null); setNotice(message); reload(); };
   const recorded = inv.payments.filter((p) => p.status === "recorded").length;
+  const toCheck = inv.payments.filter(awaiting);
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -51,6 +53,14 @@ export default function InvoiceDetail({ id }: { id: string }) {
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-900">{notice}</p>}
       {!inv.can_change_payments && inv.status !== "cancelled" && (
         <p className="rounded-xl border border-line bg-ivory px-4 py-2 text-sm text-muted">The project is {inv.project_stage}, so this invoice and its payments are read-only.</p>
+      )}
+
+      {toCheck.length > 0 && (
+        <p className="rounded-xl border border-gold bg-gold/10 px-4 py-2 text-sm text-charcoal">
+          <span className="font-semibold">{toCheck.length} client payment{toCheck.length === 1 ? "" : "s"} ({moneyExact(inv.awaiting)}) waiting for your check.</span>{" "}
+          {inv.type === "deposit" ? "The deposit only counts, and the project can only be confirmed, once you approve it." : "It only counts once you approve it."}
+          {" "}Check the money has reached the account first.
+        </p>
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -93,11 +103,20 @@ export default function InvoiceDetail({ id }: { id: string }) {
                   {p.reference ? `Ref ${p.reference}` : "No reference"}
                   {p.slip_link && <> · <a href={p.slip_link} target="_blank" rel="noopener noreferrer" className="text-burgundy hover:underline">Slip</a></>}
                   {p.status === "void" && ` · Void: ${p.void_reason}`}
+                  {p.status === "rejected" && ` · Rejected: ${p.void_reason}`}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 {p.status === "void" && <Badge tone="bad">Void</Badge>}
-                {p.status === "recorded" && inv.can_change_payments && (
+                {p.status === "rejected" && <Badge tone="bad">Rejected</Badge>}
+                {awaiting(p) && <Badge tone="warn">Waiting for check</Badge>}
+                {awaiting(p) && inv.can_change_payments && (
+                  <>
+                    <Btn small onClick={() => open({ kind: "approve", payment: p })}>Approve<span className="sr-only"> payment of {moneyExact(p.amount)}</span></Btn>
+                    <Btn small variant="outline" onClick={() => open({ kind: "reject", payment: p })}>Reject<span className="sr-only"> payment of {moneyExact(p.amount)}</span></Btn>
+                  </>
+                )}
+                {p.status === "recorded" && p.verified && inv.can_change_payments && (
                   <>
                     <button type="button" className={linkBtn} onClick={() => open({ kind: "editPayment", payment: p })}>Edit<span className="sr-only"> payment of {moneyExact(p.amount)}</span></button>
                     <button type="button" className={linkBtn} onClick={() => open({ kind: "voidPayment", payment: p })}>Void<span className="sr-only"> payment of {moneyExact(p.amount)}</span></button>
@@ -118,14 +137,31 @@ export default function InvoiceDetail({ id }: { id: string }) {
           {recorded > 0
             ? <p className="text-burgundy">{recorded} payment{recorded === 1 ? " is" : "s are"} recorded on this invoice. Void {recorded === 1 ? "it" : "them"} first.</p>
             : <p>The invoice is kept but no longer owed, and the client is told. A cancelled invoice does not block the project&apos;s Paid stage.</p>}
-          <Field label="Reason (required)" htmlFor="inv-cancel-reason"><Textarea id="inv-cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label="Reason (required)" htmlFor="inv-cancel-reason"><Textarea id="inv-cancel-reason" rule="text" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        </ConfirmModal>
+      )}
+      {dialog?.kind === "approve" && (
+        <ConfirmModal title={`Approve the ${moneyExact(dialog.payment.amount)} payment?`} confirmLabel="Approve" busy={act.busy} error={act.error} onClose={close}
+          onConfirm={async () => { if (await act.run(() => apiPost(`/manager/payments/${dialog.payment.id}/approve/`, {}))) done("Payment approved. It now counts towards the invoice."); }}>
+          <p>Only approve once you have seen {moneyExact(dialog.payment.amount)} arrive in the account{dialog.payment.reference ? ` (reference ${dialog.payment.reference})` : ""}.</p>
+          {dialog.payment.slip_link && <p><a href={dialog.payment.slip_link} target="_blank" rel="noopener noreferrer" className="text-burgundy hover:underline">Open the slip</a></p>}
+          {Number(dialog.payment.amount) >= Number(inv.balance) && (
+            <p>The {inv.type} invoice becomes paid{inv.type === "deposit" ? ", so the project can move to Confirmed" : ""}, and the client is told.</p>
+          )}
+        </ConfirmModal>
+      )}
+      {dialog?.kind === "reject" && (
+        <ConfirmModal title={`Reject the ${moneyExact(dialog.payment.amount)} payment?`} confirmLabel="Reject payment" busy={act.busy} error={act.error} confirmDisabled={reason.trim().length < 3} onClose={close}
+          onConfirm={async () => { if (await act.run(() => apiPost(`/manager/payments/${dialog.payment.id}/reject/`, { reason }))) done("Payment rejected. The client has been told why."); }}>
+          <p>It is kept on record but never counts, and the client can pay again.</p>
+          <Field label="Reason for the client (required)" htmlFor="reject-reason" hint="For example: the transfer has not reached our account."><Textarea id="reject-reason" rule="text" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         </ConfirmModal>
       )}
       {dialog?.kind === "voidPayment" && (
         <ConfirmModal title={`Void the ${moneyExact(dialog.payment.amount)} payment?`} confirmLabel="Void payment" busy={act.busy} error={act.error} confirmDisabled={reason.trim().length < 3} onClose={close}
           onConfirm={async () => { if (await act.run(() => apiPost(`/manager/payments/${dialog.payment.id}/void/`, { reason }))) done("Payment voided."); }}>
           <p>The payment stays on record, marked void, and the balance goes back up by {moneyExact(dialog.payment.amount)}.{inv.status === "paid" && " The invoice will no longer be paid, which can block the project's next stage."}</p>
-          <Field label="Reason (required)" htmlFor="void-reason" hint="For example: cheque bounced, entered twice."><Textarea id="void-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label="Reason (required)" htmlFor="void-reason" hint="For example: cheque bounced, entered twice."><Textarea id="void-reason" rule="text" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         </ConfirmModal>
       )}
     </div>

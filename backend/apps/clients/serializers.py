@@ -256,6 +256,8 @@ class ClientEnquirySerializer(serializers.Serializer):
         else:
             if not data.get("package"):
                 errors["package"] = "Choose a package."
+            elif data["package"].service_type != data["service_type"]:
+                errors["package"] = f"That package is for {data['package'].service_type}. Choose a {data['service_type']} package."
             if not data.get("title", "").strip():
                 errors["title"] = "Give your project a short name."
             if len(data.get("brief", "").strip()) < 20:

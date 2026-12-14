@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Badge, statusTone } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
@@ -23,6 +24,7 @@ function PostRole({ options, onClose, onDone }: { options: Data["postable_roles"
   const [deadline, setDeadline] = useState("");
   const [requirements, setRequirements] = useState("");
   const act = useAction();
+  const guard = useConfirmedSubmit();
   async function save() {
     const out = await act.run(() => apiPost("/manager/open-roles/", { project_role: role, rate_min: lo, rate_max: hi, deadline, requirements }));
     if (out) onDone();
@@ -34,15 +36,20 @@ function PostRole({ options, onClose, onDone }: { options: Data["postable_roles"
           <FormError message={act.error} />
           <Field label="Role" htmlFor="role"><Select id="role" value={role} onChange={(e) => setRole(e.target.value)}><option value="">Choose a role…</option>{options.map((o) => (<option key={o.id} value={o.id}>{o.label}</option>))}</Select></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Lowest rate (LKR)" htmlFor="lo"><Input id="lo" type="number" min="0" value={lo} onChange={(e) => setLo(e.target.value)} /></Field>
-            <Field label="Highest rate (LKR)" htmlFor="hi"><Input id="hi" type="number" min="0" value={hi} onChange={(e) => setHi(e.target.value)} /></Field>
+            <Field label="Lowest rate (LKR)" htmlFor="lo"><Input id="lo" type="number" rule="money" min="0" value={lo} onChange={(e) => setLo(e.target.value)} /></Field>
+            <Field label="Highest rate (LKR)" htmlFor="hi"><Input id="hi" type="number" rule="money" min={lo || "0"} value={hi} onChange={(e) => setHi(e.target.value)} /></Field>
           </div>
           <Field label="Applications close (optional)" htmlFor="deadline" hint="Must be before the work starts."><Input id="deadline" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></Field>
-          <Field label="Requirements (optional)" htmlFor="req"><Textarea id="req" placeholder="e.g. Own full-frame camera, wedding experience" value={requirements} onChange={(e) => setRequirements(e.target.value)} /></Field>
+          <Field label="Requirements (optional)" htmlFor="req"><Textarea id="req" rule="text" placeholder="e.g. Own full-frame camera, wedding experience" value={requirements} onChange={(e) => setRequirements(e.target.value)} /></Field>
           <p className="text-xs text-muted">Freelancers see the role, date and rate range. The client&apos;s name stays hidden until they are confirmed.</p>
-          <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancel</Btn><Btn onClick={save} disabled={!role || act.busy}>Post role</Btn></div>
+          <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancel</Btn><Btn onClick={(e) => guard.request(e.currentTarget, {
+            title: "Post this role on the job board?",
+            message: <p>{options.find((o) => String(o.id) === role)?.label} becomes visible to freelancers, who can apply straight away.</p>,
+            confirmLabel: "Post role",
+          }, save)} disabled={!role || act.busy}>Post role</Btn></div>
         </div>
       )}
+      {guard.modal}
     </Modal>
   );
 }

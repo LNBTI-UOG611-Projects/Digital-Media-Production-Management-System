@@ -144,7 +144,7 @@ function InvoiceDocument({ invoice: inv, bank }: { invoice: InvoiceDetail; bank:
           <dt className="border-t-2 border-burgundy pt-2 font-semibold">Balance due</dt>
           <dd className="border-t-2 border-burgundy pt-2 text-right font-display text-xl font-bold text-burgundy tabular-nums">{money(inv.balance)}</dd>
           {Number(inv.pending) > 0 && (
-            <dd className="col-span-2 text-right text-xs text-muted">{money(inv.pending)} sent by bank transfer, awaiting confirmation</dd>
+            <dd className="col-span-2 text-right text-xs text-muted">{money(inv.pending)} sent, awaiting our confirmation</dd>
           )}
         </dl>
       </div>

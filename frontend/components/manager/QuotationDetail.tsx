@@ -164,7 +164,7 @@ export default function QuotationDetail({ id }: { id: string }) {
           <p>{dialog === "accepted"
             ? `Record that ${q.client} accepted ${moneyExact(q.total)}. The enquiry is marked as won and the quotation appears under Projects → New project.`
             : `Record that ${q.client} turned this quotation down. This cannot be undone.`}</p>
-          <Field label="Note (optional, saved in the activity log)" htmlFor="decision-note"><Input id="decision-note" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Field label="Note (optional, saved in the activity log)" htmlFor="decision-note"><Input id="decision-note" rule="text" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         </ConfirmModal>
       )}
     </div>

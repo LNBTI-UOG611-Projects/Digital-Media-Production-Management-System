@@ -36,7 +36,7 @@ class ClientApiTestCase(TestCase):
         self.other_co = Client.objects.create(client_type="company", company_name="Other Corp")
         ClientContact.objects.create(client=self.other_co, user=self.other)
 
-        package = Package.objects.create(name="Professional", base_price=Decimal("180000"), revision_limit=1)
+        package = Package.objects.create(name="Professional", service_type="Videography", base_price=Decimal("180000"), revision_limit=1)
         enquiry = Enquiry.objects.create(client=self.client_co, service_type="Videography", status="accepted")
         self.accepted_quote = Quotation.objects.create(enquiry=enquiry, total=Decimal("180000"), status="accepted")
         QuotationItem.objects.create(quotation=self.accepted_quote, package=package, amount=Decimal("180000"))
@@ -240,6 +240,8 @@ class EnquiryRequestTests(ClientApiTestCase):
         self.assertIn("event_date", self.booking(event_date=None).json())
         self.assertIn("event_date", self.booking(event_date=str(timezone.localdate() - timedelta(days=1))).json())
         self.assertIn("package", self.booking(package=None).json())
+        voice = Package.objects.create(name="Radio spot", service_type="Voice-over", base_price=Decimal("30000"))
+        self.assertIn("Voice-over", self.booking(package=voice.id).json()["package"][0])  # a package from another service
         self.assertIn("addons", self.booking(addons=[self.old_addon.id]).json())
         self.assertIn("brief", self.booking(brief="short").json())
         self.assertIn("reference_links", self.booking(reference_links="example.com").json())
@@ -280,17 +282,33 @@ class PaymentTests(ClientApiTestCase):
         self.assertEqual(self.api.get(f"/api/client/invoices/{other.id}/").status_code, 404)
         self.assertEqual(self.api.post(f"/api/client/invoices/{other.id}/pay/", {**self.CARD, "amount": "1"}, format="json").status_code, 404)
 
-    def test_test_card_pays_at_once_and_tells_the_team(self):
-        r = self.api.post(self.url("pay/"), {**self.CARD, "amount": "40000"}, format="json")
+    def test_card_deposit_waits_for_the_managers_check(self):
+        r = self.api.post(self.url("pay/"), {**self.CARD, "amount": "100000"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertTrue(r.json()["reference"].startswith("TEST-4242-"))
+        self.assertFalse(r.json()["confirmed"])
         inv = r.json()["invoice"]
+        self.assertEqual((inv["status"], inv["paid"], inv["pending"]), ("unpaid", "0.00", "100000.00"))
+        self.assertEqual(inv["payments"][0]["state"], "awaiting_confirmation")
+        self.assertTrue(self.team_notes("payment").exists())
+        self.assertEqual(self.api.post(self.url("pay/"), {**self.CARD, "amount": "1"}, format="json").status_code, 400)  # all sent
+        manager = APIClient()
+        manager.force_authenticate(self.manager)
+        payment = Payment.objects.get()
+        self.assertEqual(manager.post(f"/api/manager/payments/{payment.id}/approve/").status_code, 200)
+        self.inv.refresh_from_db()
+        self.assertEqual(self.inv.status, "paid")
+
+    def test_card_on_a_final_invoice_counts_at_once(self):
+        self.inv.type = "final"
+        self.inv.save()
+        r = self.api.post(self.url("pay/"), {**self.CARD, "amount": "40000"}, format="json")
+        inv = r.json()["invoice"]
+        self.assertTrue(r.json()["confirmed"])
         self.assertEqual((inv["status"], inv["paid"], inv["balance"]), ("partially_paid", "40000.00", "60000.00"))
         self.assertEqual(inv["payments"][0]["state"], "confirmed")
-        self.assertTrue(self.team_notes("payment").exists())
         r = self.api.post(self.url("pay/"), {**self.CARD, "amount": "60000"}, format="json")
         self.assertEqual(r.json()["invoice"]["status"], "paid")
-        self.assertEqual(self.api.post(self.url("pay/"), {**self.CARD, "amount": "1"}, format="json").status_code, 400)
 
     def test_card_errors(self):
         post = lambda **kw: self.api.post(self.url("pay/"), {**self.CARD, "amount": "100", **kw}, format="json")  # noqa: E731

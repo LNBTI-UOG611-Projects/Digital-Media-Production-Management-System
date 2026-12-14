@@ -36,7 +36,7 @@ function ReviewForm({ item, onSaved }: { item: Item; onSaved: () => void }) {
     <div className="mt-3 border-t border-line pt-3">
       <FormError message={act.error} />
       <div className="flex flex-wrap items-end gap-2">
-        <div className="w-28"><Field label="Score (0 to 5)" htmlFor={`score-${item.id}`}><Input id={`score-${item.id}`} type="number" min="0" max="5" step="0.5" value={score} onChange={(e) => setScore(e.target.value)} /></Field></div>
+        <div className="w-28"><Field label="Score (0 to 5)" htmlFor={`score-${item.id}`}><Input id={`score-${item.id}`} rule="quantity" type="number" min="0" max="5" step="0.5" value={score} onChange={(e) => setScore(e.target.value)} /></Field></div>
         <div className="w-40"><Field label="Decision" htmlFor={`ver-${item.id}`}>
           <Select id={`ver-${item.id}`} value={verification} onChange={(e) => setVerification(e.target.value)}><option value="verified">Verified</option><option value="unverified">Unverified</option><option value="doubtful">Doubtful</option></Select>
         </Field></div>
@@ -117,7 +117,7 @@ export default function FreelancerDetail({ id }: { id: string }) {
         {locked ? <p className="text-sm text-burgundy">This freelancer is blacklisted. Only the owner can reinstate them.</p> : (
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-48"><Field label="Tier" htmlFor="tier"><Select id="tier" value={chosen} onChange={(e) => setTier(e.target.value)}>{data.tiers.map((t) => (<option key={t} value={t}>{titleCase(t)}</option>))}</Select></Field></div>
-            {needsReason && <div className="min-w-[16rem] flex-1"><Field label="Reason (saved in the activity log)" htmlFor="reason"><Input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div>}
+            {needsReason && <div className="min-w-[16rem] flex-1"><Field label="Reason (saved in the activity log)" htmlFor="reason"><Input id="reason" rule="text" value={reason} onChange={(e) => setReason(e.target.value)} /></Field></div>}
             <Btn onClick={saveTier} disabled={act.busy || chosen === data.tier || (needsReason && reason.trim().length < 3)}>Save</Btn>
           </div>
         )}
@@ -126,6 +126,7 @@ export default function FreelancerDetail({ id }: { id: string }) {
       {editing && <ProfileModal kind="freelancers" id={data.id} name={data.name} initial={data} onClose={() => setEditing(false)} onDone={() => { setEditing(false); reload(); }} />}
       {itemForm && (
         <FormModal title={itemForm.item ? "Edit portfolio item" : "Add portfolio item"} submitLabel={itemForm.item ? "Save" : "Add"}
+          confirm={itemForm.item ? undefined : { title: `Add this item to ${data.name}'s portfolio?`, message: <p>It is added as unverified until it is reviewed.</p>, confirmLabel: "Add item" }}
           initial={itemForm.item ? { link: itemForm.item.link, role_on_item: itemForm.item.role_on_item, tags: itemForm.item.tags } : {}}
           fields={[
             { name: "link", label: "Link", required: true, placeholder: "https://", hint: itemForm.item ? "A new link goes back to unverified." : undefined },

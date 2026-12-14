@@ -28,7 +28,7 @@ from .common import full_name, ratings_by_user, role_window, skills_by_user
 from .services.billing import can_change_payments, can_edit_invoice, can_pay
 from .services.clients import client_name
 from .services.jobboard import OPEN_STATES
-from .services.money import METHODS, OPEN_INVOICE, balance_of, paid_on_invoice
+from .services.money import METHODS, OPEN_INVOICE, balance_of, paid_on_invoice, pending_on_invoice
 from .services.projects import CANCELLED, STAGES, blockers_for, label, next_stage
 from .services.quotations import expired
 from .services.rules import (ARCHIVED_STAGES, LOCKED_STAGES, final_link_allowed, is_overdue_booking, licence_state, needs_drone_licence,
@@ -351,11 +351,12 @@ class InvoiceRowSerializer(RawModelSerializer):
     paid = Method()
     balance = Method()
     overdue = Method()
+    awaiting = Method()
 
     class Meta:
         model = Invoice
         fields = ("id", "number", "project_id", "project", "project_stage", "client", "client_id", "type", "amount", "paid",
-                  "balance", "status", "due_date", "overdue", "created_at")
+                  "balance", "awaiting", "status", "due_date", "overdue", "created_at")
 
     def get_number(self, inv):
         return f"INV-{inv.id:05d}"
@@ -368,6 +369,10 @@ class InvoiceRowSerializer(RawModelSerializer):
 
     def get_balance(self, inv):
         return balance_of(inv)
+
+    def get_awaiting(self, inv):
+        """Client payments waiting for the manager's check: they do not count towards 'paid' yet."""
+        return pending_on_invoice(inv)
 
     def get_overdue(self, inv):
         return bool(inv.due_date and inv.due_date < timezone.localdate() and inv.status in OPEN_INVOICE)

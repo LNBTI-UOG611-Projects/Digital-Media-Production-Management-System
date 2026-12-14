@@ -24,3 +24,9 @@ export type ManagerDashboardData = {
 /** date is optional (YYYY-MM-DD); the server uses today when it is left out. */
 export const getManagerDashboard = (date?: string) =>
   apiGet<ManagerDashboardData>(`/manager/dashboard/${date ? `?date=${date}` : ""}`);
+
+/**
+ * Project templates are only a name for now (shown to freelancers as the project type), so the template picker is
+ * hidden on the new-project forms. Set to true to show it again; the backend still accepts a template.
+ */
+export const SHOW_TEMPLATE_PICKER = false;

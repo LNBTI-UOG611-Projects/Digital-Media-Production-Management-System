@@ -73,7 +73,7 @@ export default function DeliverablesPage() {
         <Modal title={`Return ${returning.deliverable} v${returning.version_no}`} onClose={() => setReturning(null)}>
           <div className="space-y-4">
             <FormError message={act.error} />
-            <Field label="What needs fixing? (sent to the crew member)" htmlFor="fix"><Textarea id="fix" value={comments} onChange={(e) => setComments(e.target.value)} /></Field>
+            <Field label="What needs fixing? (sent to the crew member)" htmlFor="fix"><Textarea id="fix" rule="text" value={comments} onChange={(e) => setComments(e.target.value)} /></Field>
             <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={() => setReturning(null)}>Cancel</Btn><Btn onClick={() => decide(returning, "return")} disabled={act.busy || comments.trim().length < 3}>Return</Btn></div>
           </div>
         </Modal>

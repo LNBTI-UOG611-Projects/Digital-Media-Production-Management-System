@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import QuoteForm from "@/components/manager/QuoteForm";
 import {
   ArrowLeft, Ban, CalendarDays, Check, FilePlus2, Mail, MessageCircleQuestion, Phone, RotateCcw, Wallet,
 } from "lucide-react";
@@ -27,7 +29,7 @@ type Props = {
   onBack: () => void;
 };
 
-type Dialog = "ask" | "decline" | null;
+type Dialog = "ask" | "decline" | "quote" | null;
 
 const card = "rounded-lg border border-line bg-white p-5";
 const h2 = "mb-3 font-display text-lg text-burgundy";
@@ -43,6 +45,7 @@ function eventNote(date: string | null): string | null {
 export default function EnquiryDetail({ id, role = "owner", onChanged, onBack }: Props) {
   const path = `/enquiries/${id}/`;
   const isOwner = role === "owner";
+  const router = useRouter();
   const { state, retry, setData } = useApi<Detail>(path);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
@@ -98,6 +101,7 @@ export default function EnquiryDetail({ id, role = "owner", onChanged, onBack }:
   }
 
   const open = e.status === "new" || e.status === "in_review" || e.status === "info_requested";
+  const draft = e.quotations.find((q) => q.status === "draft" || q.status === "pending_approval");
   const when = eventNote(e.event_date);
   const eventPassed = e.event_date !== null && daysUntil(e.event_date) < 0;
   const fitting = e.packages.filter((p) => p.within_budget).length;
@@ -138,9 +142,17 @@ export default function EnquiryDetail({ id, role = "owner", onChanged, onBack }:
               <Check size={18} aria-hidden="true" /> Accept
             </Button>
           )}
-          {e.status === "in_review" && !isOwner && (
-            <p className="self-center text-sm text-muted">Accepted. The owner prepares the quotation.</p>
-          )}
+          {e.status === "in_review" && !isOwner && (draft ? (
+            <Link href={`/manager/quotations/${draft.id}`}
+              className="inline-flex items-center gap-2 rounded-md bg-burgundy px-4 py-2.5 font-semibold text-white hover:bg-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-peach focus-visible:ring-offset-2">
+              <FilePlus2 size={18} aria-hidden="true" /> Open draft quotation
+            </Link>
+          ) : (
+            // The manager quotes straight away with the manager quotation form (no discounts, so no owner approval).
+            <Button className="inline-flex items-center gap-2" disabled={busy} onClick={() => setDialog("quote")}>
+              <FilePlus2 size={18} aria-hidden="true" /> Create quotation
+            </Button>
+          ))}
           {e.status === "in_review" && isOwner && (
             <Link
               href={`/owner/quotations/new?enquiry=${e.id}`}
@@ -154,7 +166,7 @@ export default function EnquiryDetail({ id, role = "owner", onChanged, onBack }:
               <Check size={18} aria-hidden="true" /> Client replied, resume review
             </Button>
           )}
-          {open && isOwner && (
+          {open && (
             <button type="button" className={secondaryButton} disabled={busy} onClick={() => setDialog("ask")}>
               <MessageCircleQuestion size={16} aria-hidden="true" />
               {e.status === "info_requested" ? "Ask again" : "Ask the client"}
@@ -420,6 +432,14 @@ export default function EnquiryDetail({ id, role = "owner", onChanged, onBack }:
           />
         )}
       </Modal>
+
+      {dialog === "quote" && (
+        <QuoteForm
+          request={{ id: e.id, request_type_label: e.request_type_label, client: { id: e.client.id, name: e.client.name }, service: e.service_type, event_date: e.event_date }}
+          onClose={() => setDialog(null)}
+          onDone={(quoteId) => { setDialog(null); router.push(`/manager/quotations/${quoteId}`); }}
+        />
+      )}
 
       <Modal open={dialog === "decline"} onClose={() => setDialog(null)} title="Decline this enquiry">
         {dialog === "decline" && (

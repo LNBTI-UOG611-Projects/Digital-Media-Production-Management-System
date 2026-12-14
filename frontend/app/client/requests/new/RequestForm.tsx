@@ -9,7 +9,20 @@ import { sendRequest } from "@/lib/client";
 import { todayISO } from "@/lib/dates";
 import { getAddOns, getPackages, type AddOn, type Package } from "@/lib/public";
 
-const services = ["Photography", "Videography", "Voice-over", "Presenting", "TV commercial", "Radio advert", "Event coverage"];
+// The services packages are sold for (Package.ServiceType in the backend), in menu order.
+const SERVICE_ORDER = ["Photography", "Videography", "Voice-over", "Presenting"];
+
+/** The services that have at least one package, so every service in the menu has packages to choose from. */
+function servicesOf(packages: Package[]): string[] {
+  const offered = new Set(packages.map((p) => p.service_type));
+  return [...SERVICE_ORDER.filter((s) => offered.has(s)), ...[...offered].filter((s) => !SERVICE_ORDER.includes(s))];
+}
+
+/** The package picked first for a service: the second cheapest (a middle option) when there is one. */
+function defaultPackage(packages: Package[], service: string): number {
+  const forService = packages.filter((p) => p.service_type === service);
+  return forService[Math.min(1, forService.length - 1)].id;
+}
 
 const KINDS = [
   { value: "quotation", title: "Request a quotation", text: "Get a detailed price before you commit." },
@@ -49,6 +62,8 @@ export default function RequestForm() {
 function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
   const params = useSearchParams();
   const fromLink = packages.find((p) => p.id === Number(params.get("package")));
+  const services = servicesOf(packages);
+  const firstService = fromLink?.service_type ?? services[0];
 
   const [step, setStep] = useState(0);
   const [sent, setSent] = useState<{ id: number } | null>(null);
@@ -56,8 +71,8 @@ function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
   const [errors, setErrors] = useState<Errors>({});
   const [kind, setKind] = useState<Kind>("quotation");
   const [form, setForm] = useState({
-    service: services[0],
-    packageId: fromLink?.id ?? packages[Math.min(1, packages.length - 1)].id,
+    service: firstService,
+    packageId: fromLink?.id ?? defaultPackage(packages, firstService),
     addons: [] as number[],
     title: "",
     objective: "",
@@ -206,7 +221,17 @@ function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
             ) : (
               <>
                 <Field label="Service" htmlFor="service">
-                  <select id="service" value={form.service} onChange={set("service")} className={inputClass}>
+                  <select
+                    id="service"
+                    value={form.service}
+                    onChange={(e) => {
+                      // Only this service's packages are shown, so pick one of them.
+                      const service = e.target.value;
+                      setForm((f) => ({ ...f, service, packageId: defaultPackage(packages, service) }));
+                      setErrors((er) => ({ ...er, service: undefined, package: undefined }));
+                    }}
+                    className={inputClass}
+                  >
                     {services.map((s) => (
                       <option key={s}>{s}</option>
                     ))}
@@ -216,7 +241,7 @@ function Form({ packages, addons }: { packages: Package[]; addons: AddOn[] }) {
                 <fieldset>
                   <legend className="mb-2 text-sm font-medium text-charcoal">Package</legend>
                   <div className="grid gap-3 sm:grid-cols-3">
-                    {packages.map((p) => (
+                    {packages.filter((p) => p.service_type === form.service).map((p) => (
                       <label key={p.id} className={`cursor-pointer rounded-xl border p-4 ${pkg.id === p.id ? "border-burgundy bg-ivory" : "border-line hover:border-gold"}`}>
                         <input type="radio" name="package" checked={pkg.id === p.id} onChange={() => setForm((f) => ({ ...f, packageId: p.id }))} className="sr-only" />
                         <span className="block font-semibold text-charcoal">{p.name}</span>

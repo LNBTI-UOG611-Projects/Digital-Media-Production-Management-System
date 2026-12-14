@@ -11,7 +11,8 @@ from apps.reports import audit
 from core.permissions import IsOwner, IsOwnerOrManager
 
 from apps.clients.models import Client, ClientContact
-from apps.notifications.models import Notification
+from apps.accounts.models import User
+from core.notify import notify
 from apps.projects.models import Project
 from apps.reports.models import AuditLog
 
@@ -147,7 +148,8 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
     OPEN = (Enquiry.Status.NEW, Enquiry.Status.IN_REVIEW, Enquiry.Status.INFO_REQUESTED)
 
     def get_permissions(self):
-        if self.request.method in ("GET", "HEAD", "OPTIONS") or self.action == "status":
+        # The manager runs bookings: they accept, decline, ask the client and quote without waiting for the owner.
+        if self.request.method in ("GET", "HEAD", "OPTIONS") or self.action in ("status", "request_info"):
             return [IsOwnerOrManager()]
         return [IsOwner()]
 
@@ -235,10 +237,23 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
         audit.record(self.request.user, f"{text} enquiry #{enquiry.pk}: {enquiry.service_type} for {enquiry.client}",
                      "enquiry")
 
-    def _tell_client(self, enquiry, message, title=""):
-        Notification.objects.bulk_create(
-            Notification(user=c.user, message=message, title=title, kind="enquiry", link="/client")
-            for c in enquiry.client.contacts.all())
+    def _tell_client(self, enquiry, message, title):
+        notify([c.user for c in enquiry.client.contacts.select_related("user")], message, title=title, kind="enquiry", link="/client")
+
+    def _tell_team(self, enquiry, message, title, kind):
+        """Tell the other owners and managers what happened to a request, each with a link to their own page for it.
+        Managers land on Bookings, where they quote it or turn it into a project."""
+        for role, base in (("owner", "/owner/enquiries"), ("manager", "/manager/bookings")):
+            staff = User.objects.filter(role=role, is_active=True).exclude(pk=self.request.user.pk)
+            notify(staff, message, title=title, kind=kind, link=f"{base}?id={enquiry.pk}")
+
+    def _actor(self):
+        return self.request.user.get_full_name() or self.request.user.username
+
+    def _about(self, enquiry):
+        """e.g. "Ceylon Tea's booking request for Photography (#12)" """
+        return (f"{enquiry.client.display_name}'s {enquiry.get_request_type_display().lower()} "
+                f"for {enquiry.service_type} (#{enquiry.pk})")
 
     def _reviewed(self, enquiry):
         enquiry.reviewed_by = self.request.user
@@ -264,6 +279,8 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
             enquiry.decline_reason = reason
             self._tell_client(enquiry, f"We are sorry, we cannot take on your {enquiry.service_type.lower()} enquiry "
                                        f"(#{enquiry.pk}). {reason}", title="Request declined")
+            self._tell_team(enquiry, f"{self._actor()} declined {self._about(enquiry)}: {reason}",
+                            "Request declined", "enquiry_declined")
             self._log(enquiry, "declined")
         elif was == Enquiry.Status.DECLINED:
             enquiry.decline_reason = ""
@@ -275,6 +292,8 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
             self._tell_client(enquiry, f"Good news: we have accepted your {what} for {enquiry.service_type.lower()} "
                                        f"(#{enquiry.pk}). We will send you a quotation shortly.",
                               title="Request accepted")
+            self._tell_team(enquiry, f"{self._actor()} accepted {self._about(enquiry)}. It is ready to quote.",
+                            "Request accepted", "enquiry_accepted")
             self._log(enquiry, "accepted")
         else:
             self._log(enquiry, "started review of")
@@ -293,7 +312,9 @@ class EnquiryViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.Retr
         self._reviewed(enquiry)
         enquiry.save()
         self._tell_client(enquiry, f"We need a little more information about your {enquiry.service_type.lower()} "
-                                   f"enquiry (#{enquiry.pk}): {message}")
+                                   f"enquiry (#{enquiry.pk}): {message}", title="More information needed")
+        self._tell_team(enquiry, f"{self._actor()} asked the client for more information on {self._about(enquiry)}: {message}",
+                        "Waiting for the client", "enquiry_info_requested")
         self._log(enquiry, "asked the client for more information on")
         return Response(self.get_serializer(self.get_queryset().get(pk=enquiry.pk)).data)
 
@@ -413,10 +434,9 @@ class QuotationViewSet(viewsets.ModelViewSet):
             e.status = Enquiry.Status.QUOTED
             e.save(update_fields=["status", "updated_at"])
         expiry = q.expiry.strftime("%d %b %Y") if q.expiry else "further notice"
-        Notification.objects.bulk_create(
-            Notification(user=c.user, message=f"Your quotation for {e.service_type.lower()} (enquiry #{e.pk}) is ready: "
-                                              f"LKR {q.total:,.2f}, valid until {expiry}.")
-            for c in e.client.contacts.all())
+        notify([c.user for c in e.client.contacts.select_related("user")],
+               f"Your quotation for {e.service_type.lower()} (enquiry #{e.pk}) is ready: LKR {q.total:,.2f}, valid until {expiry}.",
+               title="Quotation ready", kind="quotation_ready", link="/client/quotations")
 
     def _can_send(self, q):
         if not q.items.exists():

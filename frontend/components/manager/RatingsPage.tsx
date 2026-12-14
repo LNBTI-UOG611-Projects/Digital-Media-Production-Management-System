@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { Field, FormError, Select, Textarea } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { PageHead } from "@/components/ui/PageHead";
@@ -22,6 +23,7 @@ function RateModal({ item, onClose, onDone }: { item: Pending["results"][number]
   const [comment, setComment] = useState("");
   const [stars, setStars] = useState<Record<string, string>>({});
   const act = useAction();
+  const guard = useConfirmedSubmit();
   async function save() {
     const scores = Object.entries(stars).filter(([, v]) => v).map(([criterion, v]) => ({ criterion, stars: Number(v) }));
     if (await act.run(() => apiPost("/manager/ratings/", { assignment: item.assignment_id, overall, comment, scores }))) onDone();
@@ -38,9 +40,14 @@ function RateModal({ item, onClose, onDone }: { item: Pending["results"][number]
               <Select id={`c-${c}`} value={stars[c] ?? ""} onChange={(e) => setStars({ ...stars, [c]: e.target.value })}><option value="">Not rated</option>{[5, 4, 3, 2, 1].map((n) => (<option key={n} value={n}>{n} star{n > 1 ? "s" : ""}</option>))}</Select></div>
           ))}</div>
         </fieldset>
-        <Field label={Number(overall) <= 2 ? "Comment (required for 2 stars or less)" : "Comment"} htmlFor="comment"><Textarea id="comment" value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
-        <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancel</Btn><Btn onClick={save} disabled={act.busy}>Save rating</Btn></div>
+        <Field label={Number(overall) <= 2 ? "Comment (required for 2 stars or less)" : "Comment"} htmlFor="comment"><Textarea id="comment" rule="text" required={Number(overall) <= 2} value={comment} onChange={(e) => setComment(e.target.value)} /></Field>
+        <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancel</Btn><Btn onClick={(e) => guard.request(e.currentTarget, {
+          title: `Rate ${item.person} ${overall} out of 5?`,
+          message: <p>A rating cannot be changed once saved. It counts towards their overall score.</p>,
+          confirmLabel: "Save rating",
+        }, save)} disabled={act.busy}>Save rating</Btn></div>
       </div>
+      {guard.modal}
     </Modal>
   );
 }

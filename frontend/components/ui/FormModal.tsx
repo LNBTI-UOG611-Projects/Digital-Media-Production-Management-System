@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useAction } from "@/lib/useApiClient";
+import { guessRule, type RuleName } from "@/lib/validation";
 import { Btn } from "./Btn";
+import { useConfirmedSubmit, type ConfirmOptions } from "./ConfirmSubmit";
 import { Field, FormError, Input, Select, Textarea } from "./Form";
 import { Modal } from "./Modal";
 
@@ -20,6 +22,9 @@ import { Modal } from "./Modal";
  *     onDone={() => setAdding(false)} onClose={() => setAdding(false)}
  *   />
  *
+ * Every text field is checked with a regex rule from lib/validation before saving: set `rule` on a field, or leave it
+ * out to use the rule its name and type suggest (email, phone, link, money, names, notes…); `rule: false` turns it off.
+ * `confirm` (for creating) asks "are you sure?" after the fields pass and before onSubmit runs.
  * Server errors for a field show under that field; any other message (e.g. "detail") shows at the top.
  * The submit button stays disabled until every required field has a value, and while the request runs.
  */
@@ -36,6 +41,8 @@ export type FormFieldConfig = {
   step?: number | string;
   /** Put this field in a two-column row with the next `half` field. */
   half?: boolean;
+  /** The regex rule for the value; default: guessed from name and type. false: no rule. */
+  rule?: RuleName | false;
 };
 
 export type FormValues = Record<string, string | boolean>;
@@ -46,8 +53,10 @@ function emptyValues(fields: FormFieldConfig[], initial: FormValues): FormValues
   return out;
 }
 
+const ruleOf = (f: FormFieldConfig): RuleName | undefined => (f.rule === false ? undefined : f.rule ?? guessRule(f.name, f.type));
+
 export function FormModal<R = unknown>({
-  title, fields, initial = {}, submitLabel = "Save", cancelLabel = "Cancel", wide = false, onSubmit, onDone, onClose,
+  title, fields, initial = {}, submitLabel = "Save", cancelLabel = "Cancel", wide = false, confirm, onSubmit, onDone, onClose,
 }: {
   title: string;
   fields: FormFieldConfig[];
@@ -55,12 +64,15 @@ export function FormModal<R = unknown>({
   submitLabel?: string;
   cancelLabel?: string;
   wide?: boolean;
+  /** Ask before saving (use when creating something). */
+  confirm?: ConfirmOptions;
   onSubmit: (values: FormValues) => Promise<R>;
   onDone: (result: R) => void;
   onClose: () => void;
 }) {
   const [values, setValues] = useState<FormValues>(() => emptyValues(fields, initial));
   const act = useAction();
+  const guard = useConfirmedSubmit();
   const set = (name: string, value: string | boolean) => setValues((v) => ({ ...v, [name]: value }));
 
   const names = new Set(fields.map((f) => f.name));
@@ -97,10 +109,10 @@ export function FormModal<R = unknown>({
         </Select>
       );
     } else if (f.type === "textarea") {
-      input = <Textarea {...common} value={String(value)} placeholder={f.placeholder} onChange={(e) => set(f.name, e.target.value)} />;
+      input = <Textarea {...common} rule={ruleOf(f)} required={f.required} value={String(value)} placeholder={f.placeholder} onChange={(e) => set(f.name, e.target.value)} />;
     } else {
       input = (
-        <Input {...common} type={f.type ?? "text"} value={String(value)} placeholder={f.placeholder} min={f.min} max={f.max} step={f.step}
+        <Input {...common} rule={ruleOf(f)} required={f.required} type={f.type ?? "text"} value={String(value)} placeholder={f.placeholder} min={f.min} max={f.max} step={f.step}
           onChange={(e) => set(f.name, e.target.value)} />
       );
     }
@@ -117,7 +129,8 @@ export function FormModal<R = unknown>({
 
   return (
     <Modal title={title} onClose={onClose} wide={wide}>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!missing && !act.busy) submit(); }} noValidate>
+      <form className="space-y-3" noValidate
+        onSubmit={(e) => { e.preventDefault(); if (!missing && !act.busy) guard.request(e.currentTarget, confirm ?? null, submit); }}>
         <FormError message={general} />
         {rows.map((row) => row.length === 2
           ? <div key={row[0].name} className="grid grid-cols-2 gap-3">{row.map(control)}</div>
@@ -127,6 +140,7 @@ export function FormModal<R = unknown>({
           <Btn type="submit" disabled={act.busy || missing}>{act.busy ? "Saving…" : submitLabel}</Btn>
         </div>
       </form>
+      {guard.modal}
     </Modal>
   );
 }

@@ -109,3 +109,20 @@ class ScheduleTests(ManagerCase):
         self.assertEqual(d["assignments"][0]["person"], "Anna")
         self.assertEqual(d["schedule"][0]["cells"][3]["type"], "shoot")  # Thursday 10 December
         self.assertEqual(self.get("schedule/?date=nope").status_code, 400)
+
+    def test_month_view(self):
+        anna, ben = self.employee("anna"), self.employee("ben", "Editor")
+        Assignment.objects.create(project_role=self.role(self.small, "Photographer"), user=anna, from_time=at(DAY), to_time=at(DAY, 17))
+        Assignment.objects.create(project_role=self.role(self.large, "Photographer"), user=anna, from_time=at(DAY, 15), to_time=at(DAY, 19))
+        Assignment.objects.create(project_role=self.role(self.large, "Video editor"), user=ben,
+                                  from_time=at(DAY + timedelta(days=1)), to_time=at(DAY + timedelta(days=2), 17))
+        LeaveRequest.objects.create(employee=ben.employee_profile, from_date=DAY - timedelta(days=2), to_date=DAY - timedelta(days=1), status="approved")
+        d = self.get("schedule/?month=2026-12").data
+        self.assertEqual((d["from"], d["to"], len(d["days"])), ("2026-11-30", "2027-01-10", 42))  # Monday-first 6-week grid
+        day = {x["date"]: x for x in d["days"]}
+        self.assertEqual(len(day["2026-12-10"]["jobs"]), 2)
+        self.assertEqual(day["2026-12-10"]["conflicts"], ["Anna"])  # two overlapping jobs
+        self.assertEqual([j["type"] for j in day["2026-12-11"]["jobs"]], ["edit"])
+        self.assertEqual(len(day["2026-12-12"]["jobs"]), 1)  # a two-day job shows on both days
+        self.assertEqual((day["2026-12-08"]["leave"], day["2026-12-09"]["leave"]), (["Ben"], ["Ben"]))
+        self.assertEqual(self.get("schedule/?month=2026-13").status_code, 400)

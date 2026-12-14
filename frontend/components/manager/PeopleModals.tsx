@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { FormModal } from "@/components/ui/FormModal";
 import { Modal } from "@/components/ui/Modal";
 import { apiDelete, apiPatch, apiPost } from "@/lib/apiClient";
@@ -29,6 +30,7 @@ export function ProfileModal({ kind, id, name, initial, onClose, onDone }: {
   const [notes, setNotes] = useState(initial.notes);
   const [skills, setSkills] = useState<Skill[]>(initial.skills);
   const act = useAction();
+  const guard = useConfirmedSubmit();
   const set = (i: number, patch: Partial<Skill>) => setSkills((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const err = (k: string) => act.fields[k]?.join(" ");
   const general = Object.keys(act.fields).length ? act.fields.detail?.join(" ") : act.error;
@@ -42,7 +44,7 @@ export function ProfileModal({ kind, id, name, initial, onClose, onDone }: {
     <Modal title={`Edit ${name}`} onClose={onClose} wide>
       <div className="space-y-4">
         <FormError message={general} />
-        <Field label="Day rate (LKR)" htmlFor="pf-rate" error={err("day_rate")}><Input id="pf-rate" type="number" min={0} value={rate} onChange={(e) => setRate(e.target.value)} /></Field>
+        <Field label="Day rate (LKR)" htmlFor="pf-rate" error={err("day_rate")}><Input id="pf-rate" type="number" rule="money" min={0} value={rate} onChange={(e) => setRate(e.target.value)} /></Field>
         <fieldset className="space-y-2">
           <legend className="text-sm font-semibold text-charcoal">Skills</legend>
           {err("skills") && <p className="text-sm text-burgundy" role="alert">{err("skills")}</p>}
@@ -50,7 +52,7 @@ export function ProfileModal({ kind, id, name, initial, onClose, onDone }: {
           {skills.map((s, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
               <label className="sr-only" htmlFor={`sk-${i}`}>Skill {i + 1}</label>
-              <Input id={`sk-${i}`} className="!w-56" placeholder="e.g. Photography" value={s.name} onChange={(e) => set(i, { name: e.target.value })} />
+              <Input id={`sk-${i}`} rule="title" className="!w-56" placeholder="e.g. Photography" value={s.name} onChange={(e) => set(i, { name: e.target.value })} />
               <label className="sr-only" htmlFor={`sk-lv-${i}`}>Level of skill {i + 1}</label>
               <Select id={`sk-lv-${i}`} className="!w-28" value={s.level} onChange={(e) => set(i, { level: Number(e.target.value) })}>
                 {[1, 2, 3, 4, 5].map((n) => (<option key={n} value={n}>Level {n}</option>))}
@@ -61,9 +63,10 @@ export function ProfileModal({ kind, id, name, initial, onClose, onDone }: {
           ))}
           <Btn small variant="outline" onClick={() => setSkills((s) => [...s, { name: "", level: 3, verified: false }])}>Add skill</Btn>
         </fieldset>
-        <Field label="Notes (only managers and the owner see these)" htmlFor="pf-notes" error={err("notes")}><Textarea id="pf-notes" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-        <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancel</Btn><Btn onClick={save} disabled={act.busy}>{act.busy ? "Saving…" : "Save"}</Btn></div>
+        <Field label="Notes (only managers and the owner see these)" htmlFor="pf-notes" error={err("notes")}><Textarea id="pf-notes" rule="text" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancel</Btn><Btn onClick={(e) => guard.request(e.currentTarget, null, save)} disabled={act.busy}>{act.busy ? "Saving…" : "Save"}</Btn></div>
       </div>
+      {guard.modal}
     </Modal>
   );
 }
@@ -102,7 +105,7 @@ export function LicencesSection({ userId, licences, warnings, onChange }: { user
         </ul>
       )}
       {adding && (
-        <FormModal title="Add licence" submitLabel="Add" fields={[
+        <FormModal title="Add licence" submitLabel="Add" confirm={{ title: "Add this licence?", message: <p>You are reminded before it expires.</p>, confirmLabel: "Add licence" }} fields={[
           { name: "name", label: "Licence", required: true, placeholder: "e.g. Drone Pilot Licence" },
           { name: "expiry_date", label: "Expires on", type: "date", required: true, min: today() },
         ]} onSubmit={(v) => apiPost("/manager/licences/", { ...v, user: userId })} onDone={() => { setAdding(false); onChange(); }} onClose={() => setAdding(false)} />
@@ -147,10 +150,11 @@ export function ActiveToggle({ kind, id, name, status, onDone }: { kind: PeopleK
 
 /** Record leave for an employee (it is approved straight away) or change approved leave. Warns about jobs on those days. */
 export function LeaveModal({ employees, employeeId, leave, onClose, onDone }: {
-  employees?: { id: number; name: string }[]; employeeId?: number; leave?: LeaveRow; onClose: () => void; onDone: (conflicts: Clash[]) => void;
+  employees?: { id: number; name: string }[]; employeeId?: number; leave?: LeaveRow; onClose: () => void; onDone: (conflicts: Clash[], id: number) => void;
 }) {
   const [f, setF] = useState({ employee: employeeId ? String(employeeId) : "", from_date: leave?.from_date ?? "", to_date: leave?.to_date ?? "", reason: leave?.reason ?? "" });
   const act = useAction();
+  const guard = useConfirmedSubmit();
   const ready = f.employee && f.from_date && f.to_date && f.to_date >= f.from_date;
   const clash = useApi<{ conflicts: Clash[] }>(ready ? `/manager/leave/clashes/?employee=${f.employee}&from_date=${f.from_date}&to_date=${f.to_date}` : null);
   const err = (k: string) => act.fields[k]?.join(" ");
@@ -158,8 +162,8 @@ export function LeaveModal({ employees, employeeId, leave, onClose, onDone }: {
 
   async function save() {
     const body = leave ? { from_date: f.from_date, to_date: f.to_date, reason: f.reason } : f;
-    const out = await act.run(() => (leave ? apiPatch<{ conflicts: Clash[] }>(`/manager/leave/${leave.id}/`, body) : apiPost<{ conflicts: Clash[] }>("/manager/leave/", body)));
-    if (out) onDone(out.conflicts ?? []);
+    const out = await act.run(() => (leave ? apiPatch<{ id: number; conflicts: Clash[] }>(`/manager/leave/${leave.id}/`, body) : apiPost<{ id: number; conflicts: Clash[] }>("/manager/leave/", body)));
+    if (out) onDone(out.conflicts ?? [], out.id);
   }
 
   const conflicts = clash.data?.conflicts ?? [];
@@ -179,7 +183,7 @@ export function LeaveModal({ employees, employeeId, leave, onClose, onDone }: {
           <Field label="First day" htmlFor="lv-from" error={err("from_date")}><Input id="lv-from" type="date" value={f.from_date} onChange={(e) => setF({ ...f, from_date: e.target.value })} /></Field>
           <Field label="Last day" htmlFor="lv-to" error={err("to_date")}><Input id="lv-to" type="date" min={f.from_date || undefined} value={f.to_date} onChange={(e) => setF({ ...f, to_date: e.target.value })} /></Field>
         </div>
-        <Field label="Reason (optional)" htmlFor="lv-why" error={err("reason")}><Input id="lv-why" placeholder="e.g. Annual leave" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
+        <Field label="Reason (optional)" htmlFor="lv-why" error={err("reason")}><Input id="lv-why" rule="text" placeholder="e.g. Annual leave" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
         {conflicts.length > 0 && (
           <div className="rounded-lg bg-peach/40 px-3 py-2 text-sm text-burgundy" role="alert">
             <p className="font-semibold">Booked on work during these dates. You can still save, but replace them on these jobs:</p>
@@ -187,8 +191,13 @@ export function LeaveModal({ employees, employeeId, leave, onClose, onDone }: {
           </div>
         )}
         {!leave && <p className="text-xs text-muted">Leave you record is approved straight away, and the employee is told.</p>}
-        <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancel</Btn><Btn onClick={save} disabled={act.busy || !ready}>{act.busy ? "Saving…" : conflicts.length ? "Save anyway" : "Save"}</Btn></div>
+        <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancel</Btn><Btn onClick={(e) => guard.request(e.currentTarget, leave ? null : {
+          title: "Record this leave?",
+          message: <p>{employees?.find((x) => String(x.id) === f.employee)?.name ?? "The employee"} is on leave from {f.from_date} to {f.to_date}. It is approved straight away and they are told.{conflicts.length ? ` They are still booked on ${conflicts.length} job${conflicts.length === 1 ? "" : "s"} in these dates.` : ""}</p>,
+          confirmLabel: "Record leave",
+        }, save)} disabled={act.busy || !ready}>{act.busy ? "Saving…" : conflicts.length ? "Save anyway" : "Save"}</Btn></div>
       </div>
+      {guard.modal}
     </Modal>
   );
 }

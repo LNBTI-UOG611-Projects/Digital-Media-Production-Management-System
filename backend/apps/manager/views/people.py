@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.db.models import Count, Q
 from django.utils import timezone
@@ -17,6 +17,7 @@ from ..filters import FreelancerFilter, LeaveFilter
 from ..serializers import (EmployeeRowSerializer, FreelancerRowSerializer, LeaveRowSerializer, cert_row, employee_certs, employee_payload,
                            freelancer_payload, schedule_payload)
 from ..services import people
+from ..services.schedule import month_schedule
 from ..services.rules import ACTIVE
 from .base import ManagerViewSet
 
@@ -205,9 +206,17 @@ class PortfolioItemViewSet(ManagerViewSet):
 
 
 class ScheduleViewSet(ManagerViewSet):
-    """schedule/?date= : the week containing that date (default this week)."""
+    """schedule/?date= : the week containing that date (default this week).
+    schedule/?month=YYYY-MM : the month calendar (each day's jobs, leave, bookings and double bookings)."""
 
     def list(self, request):
+        month = request.query_params.get("month")
+        if month is not None:
+            try:
+                start = date.fromisoformat(f"{month}-01")
+            except ValueError:
+                raise RuleViolation("Give the month as YYYY-MM.", field="month", code="bad_input")
+            return Response({**month_schedule(start), "today": timezone.localdate().isoformat()})
         raw = request.query_params.get("date")
         ref = to_dt(raw, "date").date() if raw else timezone.localdate()
         return Response(schedule_payload(ref))

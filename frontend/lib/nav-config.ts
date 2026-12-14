@@ -50,6 +50,7 @@ export const navConfig: Record<Role, NavSection[]> = {
       items: [
         { id: "dashboard", label: "Dashboard", path: "/manager", icon: "LayoutDashboard" },
         { id: "schedule", label: "Schedule", path: "/manager/schedule", icon: "CalendarDays" },
+        { id: "notifications", label: "Notifications", path: "/manager/notifications", icon: "Bell" },
       ],
     },
     {

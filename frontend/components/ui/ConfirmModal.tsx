@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Btn } from "./Btn";
 import { Field, FormError, Textarea } from "./Form";
+import { validateWithin } from "@/lib/validation";
 import { Modal } from "./Modal";
 
 /**
@@ -16,7 +17,8 @@ import { Modal } from "./Modal";
  *
  *   <ConfirmModal title="Cancel invoice?" reason={{ label: "Reason" }} onConfirm={(why) => cancel(why)} … />
  *
- * Other extra inputs (a checkbox…) can go in children; use confirmDisabled until they are valid.
+ * Other extra inputs (a checkbox…) can go in children; use confirmDisabled until they are valid. Every field in the
+ * dialog (including <Input rule> regex rules) is checked before onConfirm runs.
  */
 export function ConfirmModal({
   title, children, confirmLabel = "Confirm", busy = false, error, confirmDisabled = false, reason, onConfirm, onClose,
@@ -40,12 +42,12 @@ export function ConfirmModal({
         {children && <div className="space-y-3 text-sm text-charcoal">{children}</div>}
         {reason && (
           <Field label={reason.label} htmlFor="confirm-reason" hint={reason.hint ?? `At least ${reason.minLength ?? 3} characters.`}>
-            <Textarea id="confirm-reason" value={why} placeholder={reason.placeholder} onChange={(e) => setWhy(e.target.value)} />
+            <Textarea id="confirm-reason" rule="text" value={why} placeholder={reason.placeholder} onChange={(e) => setWhy(e.target.value)} />
           </Field>
         )}
         <div className="flex justify-end gap-2">
           <Btn variant="ghost" onClick={onClose}>Go back</Btn>
-          <Btn onClick={() => onConfirm(why.trim())} disabled={busy || confirmDisabled || tooShort}>{busy ? "Working…" : confirmLabel}</Btn>
+          <Btn onClick={(e) => { if (validateWithin(e.currentTarget.closest("[role=dialog]"))) onConfirm(why.trim()); }} disabled={busy || confirmDisabled || tooShort}>{busy ? "Working…" : confirmLabel}</Btn>
         </div>
       </div>
     </Modal>

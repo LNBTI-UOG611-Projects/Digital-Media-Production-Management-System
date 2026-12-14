@@ -18,10 +18,10 @@ class PublicReadOnlyViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class PackageViewSet(PublicReadOnlyViewSet):
-    queryset = Package.objects.order_by("base_price", "id")
+    queryset = Package.objects.filter(is_active=True, deleted_at__isnull=True).order_by("base_price", "id")  # only what can be booked
     serializer_class = PublicPackageSerializer
 
 
 class AddOnViewSet(PublicReadOnlyViewSet):
-    queryset = AddOn.objects.order_by("price", "id")
+    queryset = AddOn.objects.filter(is_active=True, deleted_at__isnull=True).order_by("price", "id")
     serializer_class = PublicAddOnSerializer

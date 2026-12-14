@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { Field, FormError, Input } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
@@ -23,6 +24,7 @@ export default function AssignModal({ roleId, replace, onClose, onDone }: {
   const [reason, setReason] = useState("");
   const [why, setWhy] = useState("");
   const act = useAction();
+  const guard = useConfirmedSubmit();
   const people = data?.results.filter((c) => c.user_id !== replace?.userId) ?? [];
 
   async function assign(userId: number, withReason: boolean) {
@@ -34,6 +36,12 @@ export default function AssignModal({ roleId, replace, onClose, onDone }: {
   }
 
   const verb = replace ? "Choose" : "Assign";
+  /** Check the reason fields, then ask before booking the person. */
+  const ask = (from: Element, userId: number, name: string, withReason: boolean) => guard.request(from, {
+    title: replace ? `Replace ${replace.name} with ${name}?` : `Assign ${name}?`,
+    message: <p>{name} is booked for {data?.role.role_type} on {data?.role.project}{data ? ` (${fmtRange(data.from_time, data.to_time)})` : ""} and is told straight away.{withReason ? " They are already booked at this time, so this is a double booking." : ""}</p>,
+    confirmLabel: replace ? "Replace" : "Assign",
+  }, () => assign(userId, withReason));
   return (
     <Modal title={data ? `${replace ? `Replace ${replace.name}` : "Assign"}: ${data.role.role_type}` : "Assign crew"} onClose={onClose} wide>
       {loading && <Loading label="Finding people…" />}
@@ -46,7 +54,7 @@ export default function AssignModal({ roleId, replace, onClose, onDone }: {
           </p>
           {replace && (
             <Field label={`Why is ${replace.name} being replaced? (optional, sent to them)`} htmlFor="replace-why">
-              <Input id="replace-why" value={why} onChange={(e) => setWhy(e.target.value)} />
+              <Input id="replace-why" rule="text" value={why} onChange={(e) => setWhy(e.target.value)} />
             </Field>
           )}
           <FormError message={act.error} />
@@ -71,7 +79,7 @@ export default function AssignModal({ roleId, replace, onClose, onDone }: {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-sm font-bold text-burgundy" title="Match score">{c.score}%</span>
-                    {c.available && <Btn small onClick={() => assign(c.user_id, false)} disabled={act.busy}>{verb}</Btn>}
+                    {c.available && <Btn small onClick={(e) => ask(e.currentTarget, c.user_id, c.name, false)} disabled={act.busy}>{verb}</Btn>}
                     {!c.available && !c.blocked && <Btn small variant="outline" onClick={() => { setOverrideFor(c.user_id); act.clear(); }}>Book anyway</Btn>}
                   </div>
                 </div>
@@ -79,10 +87,10 @@ export default function AssignModal({ roleId, replace, onClose, onDone }: {
                   <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
                     <div className="min-w-[14rem] flex-1">
                       <Field label="Why book this person twice?" htmlFor={`why-${c.user_id}`} hint="This reason is saved in the activity log.">
-                        <Input id={`why-${c.user_id}`} value={reason} onChange={(e) => setReason(e.target.value)} />
+                        <Input id={`why-${c.user_id}`} rule="text" value={reason} onChange={(e) => setReason(e.target.value)} />
                       </Field>
                     </div>
-                    <Btn small onClick={() => assign(c.user_id, true)} disabled={act.busy || reason.trim().length < 3}>Confirm double booking</Btn>
+                    <Btn small onClick={(e) => ask(e.currentTarget, c.user_id, c.name, true)} disabled={act.busy || reason.trim().length < 3}>Confirm double booking</Btn>
                   </div>
                 )}
               </li>
@@ -90,6 +98,7 @@ export default function AssignModal({ roleId, replace, onClose, onDone }: {
           </ul>
         </div>
       )}
+      {guard.modal}
     </Modal>
   );
 }

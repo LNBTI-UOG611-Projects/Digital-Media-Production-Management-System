@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Btn } from "@/components/ui/Btn";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { Field, FormError, Input, Select } from "@/components/ui/Form";
 import { blankLine, LineItems, toLines, toPayload, type CatalogEntry, type Line } from "@/components/ui/LineItems";
 import { Modal } from "@/components/ui/Modal";
@@ -33,6 +34,7 @@ export default function QuoteForm({ quote, clientId, request, onClose, onDone }:
   // Set once a new draft is saved, so a retry after a failed send edits that draft instead of making another.
   const [savedId, setSavedId] = useState<number | undefined>(quote?.id);
   const act = useAction();
+  const guard = useConfirmedSubmit();
   const catalog: CatalogEntry[] = data ? [
     ...data.packages.map((p) => ({ kind: "package" as const, id: p.id, name: p.name, price: p.price })),
     ...data.addons.map((a) => ({ kind: "addon" as const, id: a.id, name: a.name, price: a.price })),
@@ -62,7 +64,11 @@ export default function QuoteForm({ quote, clientId, request, onClose, onDone }:
       {loading && !data && <Loading />}
       {error && <ErrorBox message={error} />}
       {data && (
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(false); }}>
+        <form className="space-y-4" noValidate onSubmit={(e) => {
+          e.preventDefault();
+          // A new draft is a new quotation: check the fields, then confirm. Saving an existing draft only checks.
+          guard.request(e.currentTarget, savedId ? null : { title: "Save this quotation as a draft?", message: <p>The draft is saved for {data.clients.find((c) => String(c.id) === client)?.name ?? request?.client.name ?? "the client"}. The client does not see it until you send it.</p>, confirmLabel: "Save draft" }, () => save(false));
+        }}>
           <FormError message={act.error ? act.error + sendError : undefined} />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Client" htmlFor="qf-client" error={act.fields.client?.[0]} hint={quote || request ? "The client cannot be changed." : data.clients.length === 0 ? "Add a client first." : undefined}>
@@ -74,7 +80,7 @@ export default function QuoteForm({ quote, clientId, request, onClose, onDone }:
               </Select>
             </Field>
             <Field label="Service" htmlFor="qf-service" error={act.fields.service_type?.[0]}>
-              <Input id="qf-service" placeholder="e.g. Wedding videography" value={service} onChange={(e) => setService(e.target.value)} required />
+              <Input id="qf-service" rule="title" placeholder="e.g. Wedding videography" value={service} onChange={(e) => setService(e.target.value)} required />
             </Field>
             <Field label="Event date (optional)" htmlFor="qf-event" error={act.fields.event_date?.[0]}>
               <Input id="qf-event" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
@@ -94,11 +100,12 @@ export default function QuoteForm({ quote, clientId, request, onClose, onDone }:
             <div className="flex flex-wrap justify-end gap-2">
               <Btn variant="ghost" onClick={close}>Cancel</Btn>
               <Btn type="submit" variant="outline" disabled={!ready}>{act.busy ? "Saving…" : quote ? "Save draft" : "Save as draft"}</Btn>
-              <Btn onClick={() => { act.clear(); setConfirmSend(true); }} disabled={!ready}>Save &amp; send</Btn>
+              <Btn onClick={(e) => guard.request(e.currentTarget, null, () => { act.clear(); setConfirmSend(true); })} disabled={!ready}>Save &amp; send</Btn>
             </div>
           )}
         </form>
       )}
+      {guard.modal}
     </Modal>
   );
 }

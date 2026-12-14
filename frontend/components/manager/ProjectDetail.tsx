@@ -12,6 +12,7 @@ import { Btn } from "@/components/ui/Btn";
 import { Card } from "@/components/ui/Card";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { PageHead } from "@/components/ui/PageHead";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { apiDelete, apiPatch, apiPost } from "@/lib/apiClient";
@@ -36,6 +37,7 @@ export default function ProjectDetail({ id }: { id: string }) {
   const session = useSession();
   const act = useAction();
   const confirm = useAction();
+  const guard = useConfirmedSubmit();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [notice, setNotice] = useState("");
   const [waive, setWaive] = useState(false);
@@ -203,8 +205,13 @@ export default function ProjectDetail({ id }: { id: string }) {
             ))}
           </ul>
           {!d.archived && (
-            <form className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); run(async () => { await apiPost(`/manager/projects/${d.id}/tasks/`, { title: taskTitle, due_date: taskDue, assignment: taskWho ? Number(taskWho) : null }); setTaskTitle(""); setTaskDue(""); setTaskWho(""); }); }}>
-              <div className="min-w-[10rem] flex-1"><Field label="Add a task" htmlFor="taskTitle"><Input id="taskTitle" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} /></Field></div>
+            <form className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3" noValidate onSubmit={(e) => {
+              e.preventDefault();
+              const who = d.crew.find((c) => String(c.assignment_id) === taskWho)?.name;
+              guard.request(e.currentTarget, { title: `Add the task "${taskTitle.trim()}"?`, message: <p>{who ? `${who} is assigned and told.` : "Nobody is assigned yet."}{taskDue ? ` Due ${fmtDate(taskDue)}.` : ""}</p>, confirmLabel: "Add task" },
+                () => run(async () => { await apiPost(`/manager/projects/${d.id}/tasks/`, { title: taskTitle, due_date: taskDue, assignment: taskWho ? Number(taskWho) : null }); setTaskTitle(""); setTaskDue(""); setTaskWho(""); }));
+            }}>
+              <div className="min-w-[10rem] flex-1"><Field label="Add a task" htmlFor="taskTitle"><Input id="taskTitle" rule="title" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} /></Field></div>
               <div className="w-40"><Field label="Due" htmlFor="taskDue"><Input id="taskDue" type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} /></Field></div>
               {d.crew.length > 0 && (
                 <div className="w-44"><Field label="Assignee" htmlFor="taskWho">
@@ -240,9 +247,13 @@ export default function ProjectDetail({ id }: { id: string }) {
             ))}
           </ul>
           {!d.archived && (
-            <form className="mt-3 space-y-2 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); run(async () => { await apiPost(`/manager/projects/${d.id}/call-sheets/`, { call_time: callTime, notes: callNotes }); setCallTime(""); setCallNotes(""); }); }}>
-              <Field label="Call time" htmlFor="callTime"><Input id="callTime" type="datetime-local" value={callTime} onChange={(e) => setCallTime(e.target.value)} /></Field>
-              <Field label="Notes (location, who to meet)" htmlFor="callNotes"><Textarea id="callNotes" value={callNotes} onChange={(e) => setCallNotes(e.target.value)} /></Field>
+            <form className="mt-3 space-y-2 border-t border-line pt-3" noValidate onSubmit={(e) => {
+              e.preventDefault();
+              guard.request(e.currentTarget, { title: "Add this call sheet?", message: <p>Call time {fmtDateTime(callTime)}. The crew are not told until you choose Notify crew.</p>, confirmLabel: "Add call sheet" },
+                () => run(async () => { await apiPost(`/manager/projects/${d.id}/call-sheets/`, { call_time: callTime, notes: callNotes }); setCallTime(""); setCallNotes(""); }));
+            }}>
+              <Field label="Call time" htmlFor="callTime"><Input id="callTime" type="datetime-local" required value={callTime} onChange={(e) => setCallTime(e.target.value)} /></Field>
+              <Field label="Notes (location, who to meet)" htmlFor="callNotes"><Textarea id="callNotes" rule="text" value={callNotes} onChange={(e) => setCallNotes(e.target.value)} /></Field>
               <Btn type="submit" disabled={!callTime || act.busy}>Add call sheet</Btn>
             </form>
           )}
@@ -317,6 +328,7 @@ export default function ProjectDetail({ id }: { id: string }) {
           <p>Everyone on the crew gets the call time ({fmtDateTime(dialog.sheet.call_time)}) and notes in their notifications.</p>
         </ConfirmModal>
       )}
+      {guard.modal}
     </div>
   );
 }

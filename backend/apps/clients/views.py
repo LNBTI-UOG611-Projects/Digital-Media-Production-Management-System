@@ -301,7 +301,8 @@ class InvoiceViewSet(ClientViewMixin, mixins.ListModelMixin, mixins.RetrieveMode
     def pay(self, request, pk=None):
         """Pay by card (test mode): {amount, card_name, card_number, expiry: MM/YY, cvc}."""
         payment, _ = payments.pay_by_card(self.get_object(), request.data, request.user)
-        return Response({"payment": payment.id, "reference": payment.reference, "invoice": self._fresh(pk)}, status=status.HTTP_201_CREATED)
+        return Response({"payment": payment.id, "reference": payment.reference, "confirmed": payment.verified, "invoice": self._fresh(pk)},
+                        status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
     def slips(self, request, pk=None):

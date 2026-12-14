@@ -28,8 +28,8 @@ const FILTERS: { id: Filter; label: string }[] = [
 const inFilter = (e: Enquiry, f: Filter) => f === "all" || (f === "open" ? OPEN_STATUSES.includes(e.status) : e.status === f);
 
 /**
- * Enquiry review for the owner and the manager. Both accept or decline requests; the owner also asks the client
- * questions, keeps the team note and quotes. ?id=<enquiry> (from a notification) opens that enquiry.
+ * Enquiry review for the owner and the manager. Both accept or decline requests, ask the client questions
+ * and quote (the manager with the manager quotation form); only the owner keeps the team note. ?id=<enquiry> (from a notification) opens that enquiry.
  * Reads the URL, so render it inside <Suspense>.
  */
 export default function EnquiriesPage({ role }: { role: "owner" | "manager" }) {
@@ -85,7 +85,7 @@ export default function EnquiriesPage({ role }: { role: "owner" | "manager" }) {
         <p className="text-muted">
           {role === "owner"
             ? "Accept or decline each request, ask the client if anything is missing, then quote."
-            : "Accept or decline the bookings and requests clients send. The owner prepares the quotations."}
+            : "Accept or decline the bookings and requests clients send, ask the client if anything is missing, then quote."}
         </p>
       </div>
 

@@ -142,7 +142,7 @@ export const getInvoice = (id: number) => apiGet<InvoiceDetail>(`/client/invoice
 export const getPaymentOptions = () => apiGet<PaymentOptions>("/client/invoices/payment-options/");
 /** Card payment, test mode only: the card details go to the API once and are never stored. */
 export const payByCard = (id: number, body: { amount: string; card_name: string; card_number: string; expiry: string; cvc: string }) =>
-  apiPost<{ payment: number; reference: string; invoice: InvoiceDetail }>(`/client/invoices/${id}/pay/`, body);
+  apiPost<{ payment: number; reference: string; confirmed: boolean; invoice: InvoiceDetail }>(`/client/invoices/${id}/pay/`, body);
 export const sendSlip = (id: number, body: { amount: string; paid_on: string; reference: string; slip_link: string }) =>
   apiPost<{ payment: number; invoice: InvoiceDetail }>(`/client/invoices/${id}/slips/`, body);
 

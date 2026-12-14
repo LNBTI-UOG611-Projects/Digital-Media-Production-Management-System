@@ -259,7 +259,7 @@ export default function EquipmentPage() {
         <Modal title={`Check in ${titleCase(checkIn.item)}`} onClose={() => setCheckIn(null)}>
           <div className="space-y-3">
             <FormError message={act.error} />
-            <Field label="Condition on return" htmlFor="cond"><Input id="cond" placeholder="Good" value={condition} onChange={(e) => setCondition(e.target.value)} /></Field>
+            <Field label="Condition on return" htmlFor="cond"><Input id="cond" rule="text" placeholder="Good" value={condition} onChange={(e) => setCondition(e.target.value)} /></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-burgundy" checked={damaged} onChange={(e) => setDamaged(e.target.checked)} /> It is damaged (takes it out of use)</label>
             <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={() => setCheckIn(null)}>Cancel</Btn><Btn onClick={doCheckIn} disabled={act.busy}>Check in</Btn></div>
           </div>

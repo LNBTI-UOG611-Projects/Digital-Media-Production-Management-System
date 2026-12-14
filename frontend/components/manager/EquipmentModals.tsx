@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Badge, statusTone } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
 import { Field, FormError, Input, Select } from "@/components/ui/Form";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { FormModal, type FormValues } from "@/components/ui/FormModal";
 import { Modal } from "@/components/ui/Modal";
 import { Empty, ErrorBox, Loading } from "@/components/ui/State";
@@ -41,6 +42,7 @@ export function ItemModal({ item, kits, onClose, onDone }: Done & { item?: Item;
     <FormModal
       title={item ? `Edit ${itemName(item)}` : "Add equipment"}
       submitLabel={item ? "Save" : "Add"}
+      confirm={item ? undefined : { title: "Add this equipment?", message: <p>It is added to the equipment list and can be booked straight away.</p>, confirmLabel: "Add equipment" }}
       initial={initial}
       fields={retired ? [{ name: "notes", label: "Notes", type: "textarea", hint: "This item is retired, so only its notes can change." }] : [
         { name: "name", label: "Name (optional)", placeholder: "e.g. Sony FX6" },
@@ -71,6 +73,7 @@ export function BookingModal({ kind, booking, items, studios, projects, onClose,
   });
   const act = useAction();
   const outOnly = eq && booking?.status === "checked_out"; // only the return time can move
+  const guard = useConfirmedSubmit();
   const err = (k: string) => act.fields[k]?.join(" ");
   const general = Object.entries(act.fields).filter(([k]) => !["equipment", "studio", "project", "from_time", "to_time", "buffer_mins"].includes(k)).flatMap(([, m]) => m).join(" ") || (Object.keys(act.fields).length ? undefined : act.error);
   // Keep the current project listed even if it is no longer open for new bookings.
@@ -117,9 +120,11 @@ export function BookingModal({ kind, booking, items, studios, projects, onClose,
         )}
         <div className="flex justify-end gap-2">
           <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
-          <Btn onClick={save} disabled={act.busy || !f.thing || !f.project || !f.from_time || !f.to_time}>{act.busy ? "Saving…" : booking ? "Save" : "Book"}</Btn>
+          <Btn onClick={(e) => guard.request(e.currentTarget, booking ? null : { title: `Book this ${eq ? "item" : "studio"}?`, message: <p>It is reserved for the project for the chosen times.</p>, confirmLabel: "Book" }, save)}
+            disabled={act.busy || !f.thing || !f.project || !f.from_time || !f.to_time}>{act.busy ? "Saving…" : booking ? "Save" : "Book"}</Btn>
         </div>
       </div>
+      {guard.modal}
     </Modal>
   );
 }
@@ -132,6 +137,7 @@ export function MaintenanceModal({ record, items, itemId, onClose, onDone }: Don
     <FormModal
       title={record ? `Maintenance: ${record.item}` : "Schedule maintenance"}
       submitLabel={record ? "Save" : "Schedule"}
+      confirm={record ? undefined : { title: "Schedule this maintenance?", message: <p>No booking can run into the service date until the work is marked complete.</p>, confirmLabel: "Schedule" }}
       initial={record ? { service_date: record.service_date, status: record.status, notes: record.notes } : { equipment: itemId ? String(itemId) : "", status: "scheduled" }}
       fields={done ? [{ name: "notes", label: "Notes", type: "textarea", hint: "Completed, so only the notes can change." }] : [
         ...(record ? [] : [{ name: "equipment", label: "Item", type: "select" as const, required: true, options: [{ value: "", label: "Choose…" }, ...items.filter((i) => i.status !== "retired").map((i) => ({ value: String(i.id), label: itemName(i) }))] }]),
@@ -169,6 +175,7 @@ export function StudioModal({ studio, types, onClose, onDone }: Done & { studio?
     <FormModal
       title={studio ? `Edit ${studio.name}` : "Add studio"}
       submitLabel={studio ? "Save" : "Add"}
+      confirm={studio ? undefined : { title: "Add this studio?", confirmLabel: "Add studio" }}
       initial={studio ? { name: studio.name, type: studio.type, hourly_rate: studio.hourly_rate ?? "" } : { type: types[0] ?? "" }}
       fields={[
         { name: "name", label: "Name", required: true },

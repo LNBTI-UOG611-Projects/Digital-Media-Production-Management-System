@@ -31,12 +31,15 @@ export function Field({ id, label, error, children, hint }: { id: string; label:
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const PHONE_RE = /^[0-9+()\-\s]{7,20}$/;
 export const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,30}$/;
+export const NAME_RE = /^\p{L}[\p{L}\p{M}\u200C\u200D .'-]{0,99}$/u;
 
 /** The account checks both forms share. Returns {field: message} for what is wrong. */
 export function accountErrors(v: { first_name: string; last_name: string; email: string; username: string; password: string; confirm: string; agree: boolean }) {
   const e: Record<string, string> = {};
   if (!v.first_name.trim()) e.first_name = "Enter your first name.";
+  else if (!NAME_RE.test(v.first_name.trim())) e.first_name = "Use letters, spaces, dots, apostrophes or dashes only.";
   if (!v.last_name.trim()) e.last_name = "Enter your last name.";
+  else if (!NAME_RE.test(v.last_name.trim())) e.last_name = "Use letters, spaces, dots, apostrophes or dashes only.";
   if (!EMAIL_RE.test(v.email)) e.email = "Enter a valid email address.";
   if (!USERNAME_RE.test(v.username)) e.username = "Use 3 to 30 letters, numbers, dots, dashes or underscores.";
   if (v.password.length < 8 || !/[a-zA-Z]/.test(v.password) || !/[0-9]/.test(v.password))

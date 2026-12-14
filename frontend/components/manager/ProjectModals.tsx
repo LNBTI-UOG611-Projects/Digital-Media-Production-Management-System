@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Btn } from "@/components/ui/Btn";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { Modal } from "@/components/ui/Modal";
 import { apiDelete, apiPatch, apiPost } from "@/lib/apiClient";
 import { fmtRange, toInputDateTime } from "@/lib/format";
@@ -30,7 +31,7 @@ function OverrideReason({ show, value, onChange }: { show: boolean; value: strin
   return (
     <div className="rounded-xl border border-peach bg-peach/20 p-3">
       <Field label="Why book them twice?" htmlFor="override" hint="Only a double booking can be overridden. The reason is saved in the activity log.">
-        <Input id="override" value={value} onChange={(e) => onChange(e.target.value)} />
+        <Input id="override" rule="text" value={value} onChange={(e) => onChange(e.target.value)} />
       </Field>
     </div>
   );
@@ -55,19 +56,19 @@ export function EditProjectModal({ project, onClose, onDone }: Done & { project:
     <Modal title="Edit project details" onClose={onClose} wide>
       <form className="space-y-4" onSubmit={save}>
         <FormError message={act.error} />
-        <Field label="Title" htmlFor="p-title" error={first(act.fields, "title")}><Input id="p-title" value={form.title} onChange={set("title")} required /></Field>
+        <Field label="Title" htmlFor="p-title" error={first(act.fields, "title")}><Input id="p-title" rule="title" value={form.title} onChange={set("title")} required /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Start date" htmlFor="p-start" error={first(act.fields, "start_date")}><Input id="p-start" type="date" value={form.start_date} onChange={set("start_date")} /></Field>
           <Field label="End date" htmlFor="p-end" error={first(act.fields, "end_date")}><Input id="p-end" type="date" value={form.end_date} onChange={set("end_date")} /></Field>
-          <Field label="Location" htmlFor="p-loc" error={first(act.fields, "location")}><Input id="p-loc" value={form.location} onChange={set("location")} /></Field>
-          <Field label="Budget (LKR)" htmlFor="p-budget" error={first(act.fields, "budget")}><Input id="p-budget" type="number" min="0" step="0.01" value={form.budget} onChange={set("budget")} /></Field>
+          <Field label="Location" htmlFor="p-loc" error={first(act.fields, "location")}><Input id="p-loc" rule="title" value={form.location} onChange={set("location")} /></Field>
+          <Field label="Budget (LKR)" htmlFor="p-budget" error={first(act.fields, "budget")}><Input id="p-budget" rule="money" type="number" min="0" step="0.01" value={form.budget} onChange={set("budget")} /></Field>
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.is_large} onChange={(e) => setForm({ ...form, is_large: e.target.checked })} className="h-4 w-4 accent-burgundy" />
           Large project (freelancers can be hired for photo and video roles)
         </label>
         {first(act.fields, "is_large") && <p role="alert" className="text-sm text-burgundy">{first(act.fields, "is_large")}</p>}
-        <Field label="Notes" htmlFor="p-notes"><Textarea id="p-notes" value={form.notes} onChange={set("notes")} /></Field>
+        <Field label="Notes" htmlFor="p-notes"><Textarea id="p-notes" rule="text" value={form.notes} onChange={set("notes")} /></Field>
         <p className="text-xs text-muted">Crew are told when the dates, location or title change.</p>
         <Actions onClose={onClose} busy={act.busy} disabled={!form.title.trim()} label="Save changes" />
       </form>
@@ -90,7 +91,7 @@ export function CancelProjectModal({ project, onClose, onDone }: Done & { projec
         <li>The client&apos;s contacts are told. Invoices are not changed.</li>
       </ul>
       <Field label="Reason (required)" htmlFor="cancel-reason" hint="Sent to the crew and client, and saved in the activity log.">
-        <Textarea id="cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Textarea id="cancel-reason" rule="text" value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </ConfirmModal>
   );
@@ -106,11 +107,20 @@ export function RoleModal({ projectId, role, onClose, onDone }: Done & { project
   });
   const [reason, setReason] = useState("");
   const act = useAction();
+  const guard = useConfirmedSubmit();
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
   const crew = role?.assignments.length ?? 0;
 
-  async function save(e: React.FormEvent) {
+  function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    guard.request(e.currentTarget, role ? null : {
+      title: `Add ${form.count} × ${form.role_type.trim()}?`,
+      message: <p>The role is added to the project with nobody assigned yet.</p>,
+      confirmLabel: "Add role",
+    }, save);
+  }
+
+  async function save() {
     const body = { ...form, count: Number(form.count), ...(reason.trim() ? { override_reason: reason.trim() } : {}) };
     const ok = await act.run(() => (role ? apiPatch(`/manager/roles/${role.id}/`, body) : apiPost(`/manager/projects/${projectId}/roles/`, body)));
     if (ok !== null) onDone();
@@ -118,14 +128,14 @@ export function RoleModal({ projectId, role, onClose, onDone }: Done & { project
 
   return (
     <Modal title={role ? `Edit role: ${role.role_type}` : "Add a role"} onClose={onClose}>
-      <form className="space-y-4" onSubmit={save}>
+      <form className="space-y-4" onSubmit={submit} noValidate>
         <FormError message={act.error} />
         <Field label="Role" htmlFor="r-type" error={first(act.fields, "role_type")} hint="Voice-over and presenting roles are for employees only.">
-          <Input id="r-type" placeholder="e.g. Videographer" value={form.role_type} onChange={set("role_type")} required />
+          <Input id="r-type" rule="title" placeholder="e.g. Videographer" value={form.role_type} onChange={set("role_type")} required />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="People needed" htmlFor="r-count" error={first(act.fields, "count")}><Input id="r-count" type="number" min="1" max="50" value={form.count} onChange={set("count")} /></Field>
-          <Field label="Rate (LKR)" htmlFor="r-rate" error={first(act.fields, "rate")}><Input id="r-rate" type="number" min="0" step="0.01" value={form.rate} onChange={set("rate")} /></Field>
+          <Field label="People needed" htmlFor="r-count" error={first(act.fields, "count")}><Input id="r-count" rule="wholeNumber" type="number" min="1" max="50" value={form.count} onChange={set("count")} /></Field>
+          <Field label="Rate (LKR)" htmlFor="r-rate" error={first(act.fields, "rate")}><Input id="r-rate" rule="money" type="number" min="0" step="0.01" value={form.rate} onChange={set("rate")} /></Field>
         </div>
         <Field label="Date" htmlFor="r-date" error={first(act.fields, "date")} hint="Leave empty to cover all the project's dates.">
           <Input id="r-date" type="date" value={form.date} onChange={set("date")} />
@@ -138,6 +148,7 @@ export function RoleModal({ projectId, role, onClose, onDone }: Done & { project
         <OverrideReason show={Boolean(act.fields.override_reason)} value={reason} onChange={setReason} />
         <Actions onClose={onClose} busy={act.busy} disabled={!form.role_type.trim()} label={role ? "Save role" : "Add role"} />
       </form>
+      {guard.modal}
     </Modal>
   );
 }
@@ -191,8 +202,8 @@ export function EditAssignmentModal({ assignment, roleType, onClose, onDone }: D
           <Field label="From" htmlFor="a-from" error={first(act.fields, "from_time")}><Input id="a-from" type="datetime-local" value={form.from_time} onChange={set("from_time")} /></Field>
           <Field label="To" htmlFor="a-to" error={first(act.fields, "to_time")}><Input id="a-to" type="datetime-local" value={form.to_time} onChange={set("to_time")} /></Field>
         </div>
-        <Field label="Agreed rate (LKR)" htmlFor="a-rate" error={first(act.fields, "rate")}><Input id="a-rate" type="number" min="0" step="0.01" value={form.rate} onChange={set("rate")} /></Field>
-        <Field label="Notes for this person" htmlFor="a-notes"><Textarea id="a-notes" value={form.notes} onChange={set("notes")} /></Field>
+        <Field label="Agreed rate (LKR)" htmlFor="a-rate" error={first(act.fields, "rate")}><Input id="a-rate" rule="money" type="number" min="0" step="0.01" value={form.rate} onChange={set("rate")} /></Field>
+        <Field label="Notes for this person" htmlFor="a-notes"><Textarea id="a-notes" rule="text" value={form.notes} onChange={set("notes")} /></Field>
         <p className="text-xs text-muted">Leave, suspension, role type and freelancer rules are checked again. {assignment.name} is told about the change.</p>
         <OverrideReason show={Boolean(act.fields.override_reason)} value={reason} onChange={setReason} />
         <Actions onClose={onClose} busy={act.busy} label="Save booking" />
@@ -208,7 +219,7 @@ export function UnassignModal({ assignment, roleType, onClose, onDone }: Done & 
     <ConfirmModal title={`Unassign ${assignment.name}?`} confirmLabel="Unassign" busy={act.busy} error={act.error} onClose={onClose}
       onConfirm={async () => { if (await act.run(() => apiPatch(`/manager/assignments/${assignment.id}/`, { status: "cancelled", reason }))) onDone(); }}>
       <p>{assignment.name} will be taken off {roleType} ({fmtRange(assignment.from_time, assignment.to_time)}) and told.</p>
-      <Field label="Reason (optional, sent to them)" htmlFor="unassign-reason"><Input id="unassign-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+      <Field label="Reason (optional, sent to them)" htmlFor="unassign-reason"><Input id="unassign-reason" rule="text" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
     </ConfirmModal>
   );
 }
@@ -228,7 +239,7 @@ export function TaskModal({ task, crew, onClose, onDone }: Done & { task: Projec
     <Modal title="Edit task" onClose={onClose}>
       <form className="space-y-4" onSubmit={save}>
         <FormError message={act.error} />
-        <Field label="Title" htmlFor="t-title" error={first(act.fields, "title")}><Input id="t-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></Field>
+        <Field label="Title" htmlFor="t-title" error={first(act.fields, "title")}><Input id="t-title" rule="title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></Field>
         <Field label="Assignee" htmlFor="t-who" error={first(act.fields, "assignment")} hint={crew.length === 0 ? "Assign crew to the project first." : "They are told about the task."}>
           <Select id="t-who" value={form.assignment} onChange={(e) => setForm({ ...form, assignment: e.target.value })}>
             <option value="">Nobody yet</option>
@@ -264,7 +275,7 @@ export function CallSheetModal({ sheet, crewCount, onClose, onDone }: Done & { s
       <form className="space-y-4" onSubmit={save}>
         <FormError message={act.error} />
         <Field label="Call time" htmlFor="c-time" error={first(act.fields, "call_time")}><Input id="c-time" type="datetime-local" value={form.call_time} onChange={(e) => setForm({ ...form, call_time: e.target.value })} required /></Field>
-        <Field label="Notes (location, who to meet)" htmlFor="c-notes"><Textarea id="c-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+        <Field label="Notes (location, who to meet)" htmlFor="c-notes"><Textarea id="c-notes" rule="text" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
         {crewCount > 0 ? (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} className="h-4 w-4 accent-burgundy" />

@@ -165,12 +165,15 @@ export type QuotationOptions = {
 export type InvoiceRow = {
   id: number; number: string; project_id: number; project: string; project_stage: string; client: string; client_id: number;
   type: "deposit" | "final"; amount: string; paid: string; balance: string;
+  /** Client payments waiting for the manager's check; they do not count as paid yet. */
+  awaiting: string;
   status: "unpaid" | "partially_paid" | "paid" | "cancelled"; due_date: string | null; overdue: boolean; created_at: string;
 };
 
 export type PaymentRow = {
   id: number; amount: string; method: string; paid_on: string | null; reference: string; slip_link: string | null;
-  status: "recorded" | "void"; void_reason: string; created_at: string;
+  /** recorded + verified counts; recorded + not verified is a client payment waiting for the manager's check. */
+  status: "recorded" | "void" | "rejected"; verified: boolean; void_reason: string; created_at: string;
 };
 
 /** GET /manager/invoices/:id/ */

@@ -12,7 +12,7 @@ type Errors = Record<string, string | undefined>;
 const spaced = (digits: string) => digits.replace(/(\d{4})(?=\d)/g, "$1 ");
 
 /**
- * Pay an invoice: by card (test mode, recorded at once) or by sending a bank-transfer slip (staff check it first).
+ * Pay an invoice: by card (test mode; counts at once, except a deposit, which staff confirm first) or by sending a bank-transfer slip (staff check it first).
  * The card details are sent to the API once and kept nowhere in the browser after the dialog closes.
  */
 export default function PayDialog({
@@ -70,7 +70,9 @@ function PayForm({ invoice, options, onDone }: { invoice: Invoice; options: Paym
       if (method === "card") {
         const res = await payByCard(invoice.id, { ...body, ...card, card_number: card.card_number.replace(/\D/g, "") });
         setCard({ card_name: "", card_number: "", expiry: "", cvc: "" });
-        onDone(res.invoice, `Payment of ${money(n)} received. Reference ${res.reference}.`);
+        onDone(res.invoice, res.confirmed
+          ? `Payment of ${money(n)} received. Reference ${res.reference}.`
+          : `Payment of ${money(n)} received. Reference ${res.reference}. We will confirm your deposit shortly.`);
       } else {
         const res = await sendSlip(invoice.id, { ...body, ...slip, slip_link: slip.slip_link.trim() });
         onDone(res.invoice, `Slip for ${money(n)} sent. We will confirm it once the transfer reaches our account.`);

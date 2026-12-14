@@ -6,6 +6,7 @@ import { useState } from "react";
 import { requestNotes, type BookingRow } from "@/components/manager/BookingsPage";
 import { Badge, statusTone } from "@/components/ui/Badge";
 import { Btn } from "@/components/ui/Btn";
+import { useConfirmedSubmit } from "@/components/ui/ConfirmSubmit";
 import { Combobox } from "@/components/ui/Combobox";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
@@ -14,6 +15,7 @@ import { Empty, ErrorBox, Loading } from "@/components/ui/State";
 import { Tabs } from "@/components/ui/Tabs";
 import { apiPost } from "@/lib/apiClient";
 import { fmtDate, money } from "@/lib/format";
+import { SHOW_TEMPLATE_PICKER } from "@/lib/manager";
 import type { ClientOptions, ProjectRow, Stage } from "@/lib/managerTypes";
 import { useAction, useApi } from "@/lib/useApiClient";
 
@@ -27,6 +29,7 @@ function FromQuotation({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState("");
   const [large, setLarge] = useState(false);
   const act = useAction();
+  const guard = useConfirmedSubmit();
 
   async function save() {
     const out = await act.run(() => apiPost<{ id: number }>("/manager/projects/from-quotation/", { quotation, template: template || null, title, is_large: large }));
@@ -47,14 +50,16 @@ function FromQuotation({ onClose }: { onClose: () => void }) {
               {data.results.map((q) => (<option key={q.id} value={q.id}>{q.client}: {q.service} ({money(q.total)})</option>))}
             </Select>
           </Field>
-          <Field label="Template (optional)" htmlFor="t">
-            <Select id="t" value={template} onChange={(e) => setTemplate(e.target.value)}>
-              <option value="">No template</option>
-              {data.templates.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
-            </Select>
-          </Field>
+          {SHOW_TEMPLATE_PICKER && (
+            <Field label="Template (optional)" htmlFor="t">
+              <Select id="t" value={template} onChange={(e) => setTemplate(e.target.value)}>
+                <option value="">No template</option>
+                {data.templates.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
+              </Select>
+            </Field>
+          )}
           <Field label="Project title (optional)" htmlFor="title" hint="Leave empty to use the client and service name.">
-            <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Input id="title" rule="title" value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={large} onChange={(e) => setLarge(e.target.checked)} className="h-4 w-4 accent-burgundy" />
@@ -62,10 +67,18 @@ function FromQuotation({ onClose }: { onClose: () => void }) {
           </label>
           <div className="flex justify-end gap-2">
             <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
-            <Btn onClick={save} disabled={!quotation || act.busy}>{act.busy ? "Creating…" : "Create project"}</Btn>
+            <Btn onClick={(e) => {
+              const q = data.results.find((x) => String(x.id) === quotation);
+              guard.request(e.currentTarget, {
+                title: "Create this project?",
+                message: <p>A project is created from the accepted quotation{q ? ` for ${q.client}: ${q.service} (${money(q.total)})` : ""}, with the client&apos;s date, location and brief.</p>,
+                confirmLabel: "Create project",
+              }, save);
+            }} disabled={!quotation || act.busy}>{act.busy ? "Creating…" : "Create project"}</Btn>
           </div>
         </div>
       )}
+      {guard.modal}
     </>
   );
 }
@@ -81,18 +94,28 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
   const openRequests = (requests.data?.results ?? []).filter((r) => r.can_make_project);
   const [source, setSource] = useState("");
   const act = useAction();
+  const guard = useConfirmedSubmit();
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
   const err = (k: string) => act.fields[k]?.[0];
 
-  async function save(e: React.FormEvent) {
+  function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const linked = openRequests.find((r) => String(r.id) === source);
+    guard.request(e.currentTarget, {
+      title: "Create this project?",
+      message: <p>&ldquo;{form.title}&rdquo; is created without a quotation{linked ? `, from ${linked.request_type_label.toLowerCase()} #${linked.id} (which is marked accepted)` : ""}. It starts at Quoted.</p>,
+      confirmLabel: "Create project",
+    }, save);
+  }
+
+  async function save() {
     const link = openRequests.length > 0 && source !== "separate" ? { enquiry: Number(source) } : { no_request: true };
     const out = await act.run(() => apiPost<{ id: number }>("/manager/projects/", { ...form, client: Number(form.client), template: form.template || null, ...link }));
     if (out) { onClose(); router.push(`/manager/projects/${out.id}`); }
   }
 
   return (
-    <form className="space-y-4" onSubmit={save}>
+    <form className="space-y-4" onSubmit={submit} noValidate>
       <FormError message={act.error} />
       <Field label="Client" htmlFor="client" error={err("client")} hint={form.client ? undefined : "Type a company or contact name, then choose from the list."}>
         <Combobox
@@ -130,14 +153,14 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
           </label>
         </fieldset>
       )}
-      <Field label="Project title" htmlFor="np-title" error={err("title")}><Input id="np-title" value={form.title} onChange={set("title")} required /></Field>
+      <Field label="Project title" htmlFor="np-title" error={err("title")}><Input id="np-title" rule="title" value={form.title} onChange={set("title")} required /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Start date" htmlFor="np-start" error={err("start_date")}><Input id="np-start" type="date" value={form.start_date} onChange={set("start_date")} /></Field>
         <Field label="End date" htmlFor="np-end" error={err("end_date")}><Input id="np-end" type="date" value={form.end_date} onChange={set("end_date")} /></Field>
-        <Field label="Location" htmlFor="np-loc"><Input id="np-loc" value={form.location} onChange={set("location")} /></Field>
-        <Field label="Budget (LKR)" htmlFor="np-budget" error={err("budget")}><Input id="np-budget" type="number" min="0" step="0.01" value={form.budget} onChange={set("budget")} /></Field>
+        <Field label="Location" htmlFor="np-loc"><Input id="np-loc" rule="title" value={form.location} onChange={set("location")} /></Field>
+        <Field label="Budget (LKR)" htmlFor="np-budget" error={err("budget")}><Input id="np-budget" rule="money" type="number" min="0" step="0.01" value={form.budget} onChange={set("budget")} /></Field>
       </div>
-      {data && data.templates.length > 0 && (
+      {SHOW_TEMPLATE_PICKER && data && data.templates.length > 0 && (
         <Field label="Template (optional)" htmlFor="np-t">
           <Select id="np-t" value={form.template} onChange={set("template")}>
             <option value="">No template</option>
@@ -145,7 +168,7 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
           </Select>
         </Field>
       )}
-      <Field label="Notes" htmlFor="np-notes"><Textarea id="np-notes" value={form.notes} onChange={set("notes")} /></Field>
+      <Field label="Notes" htmlFor="np-notes"><Textarea id="np-notes" rule="text" value={form.notes} onChange={set("notes")} /></Field>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={form.is_large} onChange={(e) => setForm({ ...form, is_large: e.target.checked })} className="h-4 w-4 accent-burgundy" />
         Hire freelancers
@@ -155,6 +178,7 @@ function WithoutQuotation({ onClose }: { onClose: () => void }) {
         <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
         <Btn type="submit" disabled={!form.client || !form.title.trim() || act.busy || requests.loading || (openRequests.length > 0 && !source)}>{act.busy ? "Creating…" : "Create project"}</Btn>
       </div>
+      {guard.modal}
     </form>
   );
 }

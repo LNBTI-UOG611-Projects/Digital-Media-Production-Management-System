@@ -85,7 +85,7 @@ def counts_as_paid(payment) -> bool:
 
 
 def awaiting_check(payment) -> bool:
-    """A client's bank slip that staff have not approved or rejected yet."""
+    """A client's payment (bank slip, or card payment on a deposit) that the manager has not approved or rejected yet."""
     return payment.status == "recorded" and not payment.verified
 
 
@@ -101,7 +101,7 @@ def paid_on_invoice(invoice) -> Decimal:
 
 
 def pending_on_invoice(invoice) -> Decimal:
-    """Bank slips sent by the client that are still waiting to be checked."""
+    """Client payments still waiting for the manager's check."""
     return sum((p.amount for p in invoice.payments.all() if awaiting_check(p)), ZERO)
 
 

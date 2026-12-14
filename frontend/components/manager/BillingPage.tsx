@@ -54,7 +54,10 @@ export default function BillingPage() {
                   <td className="px-4 py-3 text-right text-muted">{moneyExact(i.paid)}</td>
                   <td className="px-4 py-3 text-right font-semibold">{moneyExact(i.balance)}</td>
                   <td className={`px-4 py-3 ${i.overdue ? "font-semibold text-burgundy" : "text-muted"}`}>{i.due_date ? fmtDateYear(i.due_date) : "No due date"}{i.overdue && " (overdue)"}</td>
-                  <td className="px-4 py-3"><Badge tone={statusTone(i.status)}>{titleCase(i.status)}</Badge></td>
+                  <td className="px-4 py-3">
+                    <Badge tone={statusTone(i.status)}>{titleCase(i.status)}</Badge>
+                    {Number(i.awaiting) > 0 && <span className="ml-2"><Badge tone="warn">{moneyExact(i.awaiting)} to check</Badge></span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

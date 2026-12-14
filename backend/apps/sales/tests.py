@@ -158,6 +158,26 @@ class EnquiryReviewTests(TestCase):
         Package.objects.create(name="Full Day Photo", service_type="Photography", base_price=90000)
         self.url = f"/api/enquiries/{self.enquiry.id}/"
 
+    def test_team_and_client_are_notified_with_links(self):
+        from apps.notifications.models import Notification
+        manager = make("dilani", "manager")
+        self.api.patch(f"{self.url}status/", {"status": "in_review"}, format="json")
+        r = self.api.post(f"{self.url}request-info/", {"message": "Indoors or outdoors?"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        asked = Notification.objects.filter(user=self.client_user).latest("id")
+        self.assertEqual((asked.title, asked.kind, asked.link), ("More information needed", "enquiry", "/client"))
+        to_manager = Notification.objects.filter(user=manager, kind="enquiry_info_requested").get()
+        self.assertEqual(to_manager.link, f"/manager/bookings?id={self.enquiry.id}")
+        self.assertIn("Indoors or outdoors?", to_manager.message)
+        self.assertTrue(Notification.objects.filter(user=manager, kind="enquiry_accepted").exists())
+        self.assertFalse(Notification.objects.filter(user=self.owner).exists())  # nobody is told about their own action
+        # a manager declining tells the owner, with the owner's link
+        as_user(manager).patch(f"{self.url}status/", {"status": "declined", "reason": "Fully booked."}, format="json")
+        declined = Notification.objects.get(user=self.owner, kind="enquiry_declined")
+        self.assertEqual(declined.link, f"/owner/enquiries?id={self.enquiry.id}")
+        self.assertIn("Fully booked.", declined.message)
+        self.assertFalse(Notification.objects.filter(user=manager, kind="enquiry_declined").exists())
+
     def test_list_filters_and_counts(self):
         r = self.api.get("/api/enquiries/")
         self.assertEqual(len(r.data), 2)
@@ -225,10 +245,10 @@ class EnquiryReviewTests(TestCase):
         manager = as_user(make("dilani", "manager"))
         self.assertEqual(manager.get("/api/enquiries/").status_code, 200)
         self.assertEqual(manager.get(self.url).status_code, 200)
-        # The manager may accept or decline (status), but notes and questions to the client stay with the owner.
+        # The manager may accept, decline and ask the client (they run bookings); the internal note stays with the owner.
         self.assertEqual(manager.patch(self.url, {"internal_note": "x"}, format="json").status_code, 403)
-        self.assertEqual(manager.post(f"{self.url}request-info/", {"message": "Indoors?"}, format="json").status_code, 403)
         self.assertEqual(manager.patch(f"{self.url}status/", {"status": "in_review"}, format="json").status_code, 200)
+        self.assertEqual(manager.post(f"{self.url}request-info/", {"message": "Is the venue indoors or outdoors?"}, format="json").status_code, 200)
         self.assertEqual(as_user(self.client_user).get("/api/enquiries/").status_code, 403)
         self.assertEqual(as_user(make("ruwan", "freelancer")).get(self.url).status_code, 403)
 
@@ -316,7 +336,9 @@ class QuotationTests(TestCase):
         self.assertEqual(r.data["status"], "sent")
         self.enquiry.refresh_from_db()
         self.assertEqual(self.enquiry.status, "quoted")
-        self.assertIn("is ready", Notification.objects.get(user=self.client_user).message)
+        ready = Notification.objects.get(user=self.client_user)
+        self.assertIn("is ready", ready.message)
+        self.assertEqual((ready.title, ready.kind, ready.link), ("Quotation ready", "quotation_ready", "/client/quotations"))
         self.assertEqual(self.api.patch(f"/api/quotations/{v1['id']}/", {"notes": "x"}, format="json").status_code, 409)
         self.assertEqual(self.api.delete(f"/api/quotations/{v1['id']}/").status_code, 409)
 

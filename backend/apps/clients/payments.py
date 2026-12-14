@@ -2,7 +2,9 @@
 
 Two ways to pay:
 * Card, in test mode only (settings.PAYMENTS_TEST_MODE). Test card numbers stand in for a gateway; the payment is
-  recorded and verified at once through the Manager billing service, so balances and stage gates follow it.
+  recorded through the Manager billing service, so balances and stage gates follow it. On a final invoice it counts at
+  once; on a deposit invoice it waits for the manager's check (billing.approve_payment), because the deposit is what
+  confirms the project.
 * Bank-transfer slip: the client sends a link to the slip. It is saved as an unverified payment that does not count
   until staff approve it (billing.approve_payment) or reject it (billing.reject_payment).
 
@@ -99,7 +101,7 @@ def _tell_team(inv: Invoice, message: str, title: str):
 
 
 def pay_by_card(inv: Invoice, data, user) -> tuple[Payment, str]:
-    """Take a test-mode card payment. Returns (payment, the invoice's new status)."""
+    """Take a test-mode card payment. Returns (payment, the invoice's new status). A deposit waits for the manager's check."""
     if not settings.PAYMENTS_TEST_MODE:
         raise ValidationError({"detail": "Card payments are not available yet. Please pay by bank transfer."})
     with transaction.atomic():
@@ -108,10 +110,16 @@ def pay_by_card(inv: Invoice, data, user) -> tuple[Payment, str]:
         amount = _amount(data.get("amount"), inv)
         last4 = _check_card(data)
         reference = f"TEST-{last4}-{secrets.token_hex(3).upper()}"
+        check = inv.type == "deposit"
         payment, status = billing.record_payment(
-            inv, {"amount": amount, "method": "online", "paid_on": str(timezone.localdate()), "reference": reference}, user
+            inv, {"amount": amount, "method": "online", "paid_on": str(timezone.localdate()), "reference": reference}, user,
+            verified=not check,
         )
-        _tell_team(inv, f"{inv.project.title}: the client paid {billing.lkr(amount)} by card (test mode) on the {inv.type} invoice.",
+        if check:
+            _tell_team(inv, f"{inv.project.title}: the client paid a deposit of {billing.lkr(amount)} by card (test mode). Please check it.",
+                       "Deposit payment to check")
+        else:
+            _tell_team(inv, f"{inv.project.title}: the client paid {billing.lkr(amount)} by card (test mode) on the {inv.type} invoice.",
                        "Online payment received")
     return payment, status
 

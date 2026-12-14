@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
+// Open modals, newest last. Escape closes only the top one, so a confirm opened over a form does not close the form too.
+const openModals: symbol[] = [];
+
 export function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   // Keep the latest onClose without re-running the focus effect: callers usually pass a new arrow function on
@@ -11,11 +14,14 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
+    const me = Symbol("modal");
+    openModals.push(me);
     ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && openModals[openModals.length - 1] === me && closeRef.current();
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      openModals.splice(openModals.indexOf(me), 1);
       previous?.focus();
     };
   }, []);

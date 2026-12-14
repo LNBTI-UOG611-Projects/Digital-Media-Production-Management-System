@@ -8,7 +8,7 @@
 // The total shown here is only a preview: the server works out the real amounts.
 
 import { Btn } from "./Btn";
-import { controlClass } from "./Form";
+import { controlClass, Input } from "./Form";
 import { moneyExact as money } from "@/lib/format";
 
 export type Line = { key: number; description: string; quantity: string; unit_price: string; package?: number | null; addon?: number | null };
@@ -55,13 +55,13 @@ export function LineItems({ lines, onChange, errors, catalog = [], label = "Line
         {lines.map((l, n) => (
           <li key={l.key} className="grid grid-cols-2 gap-2 rounded-xl border border-line p-2 sm:grid-cols-[1fr_5rem_8rem_7rem_2rem] sm:items-center sm:border-0 sm:p-0">
             <label className="sr-only" htmlFor={`line-d-${l.key}`}>Line {n + 1} description</label>
-            <input id={`line-d-${l.key}`} className={`${controlClass} col-span-2 sm:col-span-1`} placeholder="e.g. Videographer, full day" value={l.description}
+            <Input id={`line-d-${l.key}`} rule="title" required className="col-span-2 sm:col-span-1" placeholder="e.g. Videographer, full day" value={l.description}
               onChange={(e) => update(l.key, { description: e.target.value })} />
             <label className="sr-only" htmlFor={`line-q-${l.key}`}>Line {n + 1} quantity</label>
-            <input id={`line-q-${l.key}`} className={controlClass} type="number" min="0.01" step="0.01" value={l.quantity}
+            <Input id={`line-q-${l.key}`} rule="quantity" required type="number" min="0.01" step="0.01" value={l.quantity}
               onChange={(e) => update(l.key, { quantity: e.target.value })} />
             <label className="sr-only" htmlFor={`line-p-${l.key}`}>Line {n + 1} unit price (LKR)</label>
-            <input id={`line-p-${l.key}`} className={controlClass} type="number" min="0" step="0.01" placeholder="LKR" value={l.unit_price}
+            <Input id={`line-p-${l.key}`} rule="money" required type="number" min="0" step="0.01" placeholder="LKR" value={l.unit_price}
               onChange={(e) => update(l.key, { unit_price: e.target.value })} />
             <span className="self-center text-right text-sm font-semibold text-charcoal">{money(lineAmount(l))}</span>
             <button type="button" onClick={() => remove(l.key)} aria-label={`Remove line ${n + 1}`}

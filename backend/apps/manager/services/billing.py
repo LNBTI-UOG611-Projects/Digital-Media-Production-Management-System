@@ -166,8 +166,10 @@ def _after_payment_change(inv: Invoice, action: str, actor) -> str:
     return new
 
 
-def record_payment(inv: Invoice, data, actor) -> tuple[Payment, str]:
+def record_payment(inv: Invoice, data, actor, *, verified: bool = True) -> tuple[Payment, str]:
     """Record money received: {amount, method, paid_on, reference, slip_link}. It cannot be more than the balance.
+    verified=False saves it as waiting for the manager's check (like a client's bank slip): it does not count until
+    approve_payment, so the invoice cannot become paid and the deposit gate stays shut until then.
     Returns (payment, the invoice's new status)."""
     _ensure_payments_open(inv.project)
     if inv.status not in OPEN_INVOICE:
@@ -177,9 +179,10 @@ def record_payment(inv: Invoice, data, actor) -> tuple[Payment, str]:
     if data["amount"] > balance:
         raise RuleViolation(f"The balance is {lkr(balance)}. A payment cannot be more than that.", field="amount", code="over_balance")
     with transaction.atomic():
-        p = Payment.objects.create(invoice=inv, verified=True, status="recorded", **data)
+        p = Payment.objects.create(invoice=inv, verified=verified, status="recorded", **data)
         status = _after_payment_change(inv, f"payment {p.id}", actor)
-        audit(actor, f"recorded a {p.method.replace('_', ' ')} payment of {lkr(p.amount)} on the {inv.type} invoice", f"project {inv.project_id}")
+        audit(actor, f"recorded a {p.method.replace('_', ' ')} payment of {lkr(p.amount)} on the {inv.type} invoice"
+              + ("" if verified else ", waiting for the manager's check"), f"project {inv.project_id}")
     return p, status
 
 
@@ -231,7 +234,9 @@ def void_payment(p: Payment, reason_raw, actor) -> tuple[Payment, str]:
     return p, status
 
 
-# ---------------------------------------------------------------- client bank slips
+# ---------------------------------------------------------------- client payments waiting for a check
+# A client's bank slip, and a client's card payment on a deposit invoice, are saved unverified. The manager approves
+# (the money arrived: it now counts) or rejects them (with a reason for the client).
 
 def _ensure_awaiting(p: Payment):
     if not awaiting_check(p):
@@ -240,7 +245,7 @@ def _ensure_awaiting(p: Payment):
 
 
 def approve_payment(p: Payment, actor) -> tuple[Payment, str]:
-    """Approve a client's bank slip: the money has arrived, so it now counts towards the invoice."""
+    """Approve a client's payment (bank slip or card deposit): the money has arrived, so it now counts towards the invoice."""
     inv = p.invoice
     _ensure_payments_open(inv.project)
     _ensure_awaiting(p)
@@ -261,7 +266,7 @@ def approve_payment(p: Payment, actor) -> tuple[Payment, str]:
 
 
 def reject_payment(p: Payment, reason_raw, actor) -> Payment:
-    """Reject a client's bank slip with a reason (e.g. the money never arrived). It is kept and never counts."""
+    """Reject a client's payment with a reason (e.g. the money never arrived). It is kept and never counts."""
     inv = p.invoice
     _ensure_awaiting(p)
     reason = str(reason_raw or "").strip()
@@ -271,6 +276,7 @@ def reject_payment(p: Payment, reason_raw, actor) -> Payment:
         p.status, p.void_reason = "rejected", reason
         p.save(update_fields=["status", "void_reason", "updated_at"])
         audit(actor, f"rejected a client bank slip of {lkr(p.amount)} on the {inv.type} invoice: {reason}", f"project {inv.project_id}")
-        notify_many(client_users(inv.project), f"Your payment slip of {lkr(p.amount)} for {inv.project.title} was not accepted: {reason}",
-                    title="Payment slip rejected", kind="payment", link=f"/client/invoices/{inv.id}")
+        what = "payment slip" if p.method == "bank_transfer" else "payment"
+        notify_many(client_users(inv.project), f"Your {what} of {lkr(p.amount)} for {inv.project.title} was not accepted: {reason}",
+                    title="Payment slip rejected" if p.method == "bank_transfer" else "Payment not accepted", kind="payment", link=f"/client/invoices/{inv.id}")
     return p

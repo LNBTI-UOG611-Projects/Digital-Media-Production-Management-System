@@ -1,6 +1,6 @@
 // Public website data: packages and add-ons. No sign-in needed.
 
-export type Package = { id: number; name: string; base_price: string; revision_limit: number };
+export type Package = { id: number; name: string; service_type: string; base_price: string; revision_limit: number };
 export type AddOn = { id: number; name: string; price: string };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";

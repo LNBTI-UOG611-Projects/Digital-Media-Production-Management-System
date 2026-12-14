@@ -16,7 +16,11 @@ class PublicCatalogueTests(APITestCase):
         res = self.client.get("/api/public/packages/")
         self.assertEqual(res.status_code, 200)
         self.assertEqual([p["name"] for p in res.json()], ["Basic", "Premium"])
-        self.assertEqual(set(res.json()[0]), {"id", "name", "base_price", "revision_limit"})
+        self.assertEqual(set(res.json()[0]), {"id", "name", "service_type", "base_price", "revision_limit"})
+
+    def test_archived_packages_are_not_offered(self):
+        Package.objects.create(name="Old", base_price=Decimal("1000"), is_active=False)
+        self.assertNotIn("Old", [p["name"] for p in self.client.get("/api/public/packages/").json()])
 
     def test_package_detail(self):
         res = self.client.get(f"/api/public/packages/{self.basic.pk}/")

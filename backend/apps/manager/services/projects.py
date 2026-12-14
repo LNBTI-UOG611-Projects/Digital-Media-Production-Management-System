@@ -33,7 +33,9 @@ def blockers_for(project, target: str) -> list[str]:
     """Reasons a project cannot move to the target stage yet (the stage gates)."""
     out = []
     if target == "confirmed" and not project.invoices.filter(type="deposit", status="paid").exists():
-        out.append("The deposit has not been paid. Only the owner can waive it.")
+        waiting = project.invoices.filter(type="deposit", payments__status="recorded", payments__verified=False).exclude(status="cancelled").exists()
+        out.append("The client's deposit payment is waiting for your check in Billing. Approve it once the money has arrived."
+                   if waiting else "The deposit has not been paid. Only the owner can waive it.")
     if target == "delivered":
         items = list(project.deliverables.all())
         if not items or any(d.status != "approved" for d in items):
