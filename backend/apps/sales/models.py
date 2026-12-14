@@ -12,7 +12,13 @@ class Enquiry(TimeStampedModel):
         ACCEPTED = "accepted", "Accepted"    # set when the client accepts a quotation
         DECLINED = "declined", "Declined"
 
+    class Kind(models.TextChoices):
+        QUOTATION = "quotation", "Quotation request"
+        BOOKING = "booking", "Booking"
+        INQUIRY = "inquiry", "General inquiry"
+
     client = models.ForeignKey("clients.Client", on_delete=models.CASCADE, related_name="enquiries")
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.QUOTATION, db_default=Kind.QUOTATION)
     source = models.CharField(max_length=50, default="website")
     service_type = models.CharField(max_length=100)
     event_date = models.DateField(null=True, blank=True)

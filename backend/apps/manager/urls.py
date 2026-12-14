@@ -7,6 +7,7 @@ from rest_framework.routers import DefaultRouter
 
 from .views.audit import AuditViewSet
 from .views.billing import InvoiceViewSet, PaymentViewSet
+from .views.bookings import BookingViewSet
 from .views.clients import ClientViewSet, ContactViewSet, QuotationViewSet
 from .views.jobboard import ApplicationViewSet, InvitationViewSet, OpenRoleViewSet
 from .views.ops import DeliverableSlotViewSet, DeliverableViewSet, EquipmentBookingViewSet, EquipmentViewSet, MaintenanceViewSet, StudioBookingViewSet, StudioViewSet
@@ -31,6 +32,7 @@ router.register("call-sheets", CallSheetViewSet, basename="manager-call-sheet")
 router.register("clients", ClientViewSet, basename="manager-client")
 router.register("contacts", ContactViewSet, basename="manager-contact")
 router.register("quotations", QuotationViewSet, basename="manager-quotation")
+router.register("bookings", BookingViewSet, basename="manager-booking")
 router.register("invoices", InvoiceViewSet, basename="manager-invoice")
 router.register("payments", PaymentViewSet, basename="manager-payment")
 # people

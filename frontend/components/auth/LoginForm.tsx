@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ROLE_HOME, login, saveSession } from "@/lib/auth";
 
 const inputClass =
@@ -26,6 +26,15 @@ export default function LoginForm() {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // cacheComponents keeps this page alive (hidden) after sign-in, so without this the button would still read
+  // "Signing in…" after logging out, and the password would stay in memory. The cleanup runs when the page is hidden.
+  useEffect(() => () => {
+    setLoading(false);
+    setPassword("");
+    setShowPassword(false);
+    setError("");
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

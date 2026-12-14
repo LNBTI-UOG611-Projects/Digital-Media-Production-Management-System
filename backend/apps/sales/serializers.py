@@ -85,7 +85,7 @@ class EnquirySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Enquiry
-        fields = ("id", "client", "contact", "source", "service_type", "event_date", "budget", "details", "status",
+        fields = ("id", "client", "contact", "source", "kind", "service_type", "event_date", "budget", "details", "status",
                   "status_label", "internal_note", "info_request", "decline_reason", "reviewed_by", "reviewed_at",
                   "quotation_count", "latest_quotation", "created_at", "updated_at")
         read_only_fields = tuple(f for f in fields if f != "internal_note")
