@@ -68,23 +68,55 @@ class PackageTests(TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertEqual(set(r.data), {"name", "base_price", "service_type", "revision_limit"})
 
-    def test_cannot_delete_a_package_used_on_a_quotation_but_can_archive_it(self):
+    def test_archive_and_delete_keep_the_package(self):
         used = Package.objects.create(name="Corporate Video", base_price=250000)
         unused = Package.objects.create(name="Spare", base_price=1000)
         enquiry = Enquiry.objects.create(client=Client.objects.create(), service_type="Videography")
         QuotationItem.objects.create(quotation=Quotation.objects.create(enquiry=enquiry), package=used, amount=250000)
-
-        r = self.api.delete(f"/api/packages/{used.id}/")
-        self.assertEqual(r.status_code, 409)
-        self.assertIn("Archive it instead", r.data["detail"])
 
         r = self.api.patch(f"/api/packages/{used.id}/", {"is_active": False}, format="json")
         self.assertFalse(r.data["is_active"])
         self.assertEqual(r.data["usage_count"], 1)
         self.assertTrue(AuditLog.objects.filter(action__startswith="archived package").exists())
 
-        self.assertEqual(self.api.delete(f"/api/packages/{unused.id}/").status_code, 204)
-        self.assertFalse(Package.objects.filter(pk=unused.pk).exists())
+        for pkg in (used, unused):  # deleting keeps the row (and the quotation line), marked deleted
+            self.assertEqual(self.api.delete(f"/api/packages/{pkg.id}/").status_code, 204)
+            pkg.refresh_from_db()
+            self.assertIsNotNone(pkg.deleted_at)
+            self.assertFalse(pkg.is_active)
+        self.assertEqual(QuotationItem.objects.get().package, used)
+
+    def test_deleted_packages_are_listed_and_can_be_restored(self):
+        gone = Package.objects.create(name="Old Album", base_price=1000)
+        Package.objects.create(name="Live", base_price=2000)
+        Package.objects.create(name="Shelved", base_price=3000, is_active=False)
+        self.assertEqual(self.api.delete(f"/api/packages/{gone.id}/").status_code, 204)
+        self.assertTrue(AuditLog.objects.filter(action__startswith="deleted package 'Old Album'").exists())
+
+        names = lambda q: [p["name"] for p in self.api.get(f"/api/packages/{q}").data]
+        self.assertEqual(names(""), ["Live", "Shelved", "Old Album"])  # deleted ones last
+        self.assertEqual(names("?status=active"), ["Live"])
+        self.assertEqual(names("?status=archived"), ["Shelved"])
+        self.assertEqual(names("?status=deleted"), ["Old Album"])
+        self.assertIsNotNone(self.api.get("/api/packages/?status=deleted").data[0]["deleted_at"])
+
+        # A deleted package cannot be edited, but its name is free again.
+        r = self.api.patch(f"/api/packages/{gone.id}/", {"is_active": True}, format="json")
+        self.assertEqual(r.status_code, 400)
+        r = self.api.post("/api/packages/", {"name": "old album", "base_price": "5"}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+
+        # Restoring is refused while the name is taken, then works once it is free.
+        self.assertEqual(self.api.post(f"/api/packages/{gone.id}/restore/").status_code, 409)
+        self.api.patch(f"/api/packages/{r.data['id']}/", {"name": "New Album"}, format="json")
+        r = self.api.post(f"/api/packages/{gone.id}/restore/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(r.data["is_active"])
+        self.assertIsNone(r.data["deleted_at"])
+        self.assertEqual(self.api.post(f"/api/packages/{gone.id}/restore/").status_code, 409)
+
+        manager = as_user(make("dilani", "manager"))
+        self.assertEqual(manager.post(f"/api/packages/{gone.id}/restore/").status_code, 403)
 
     def test_filters(self):
         Package.objects.create(name="Photo A", service_type="Photography", base_price=1)
@@ -302,3 +334,58 @@ class QuotationTests(TestCase):
         self.assertEqual([x["id"] for x in self.api.get("/api/quotations/?status=draft").data], [q["id"]])
         self.assertEqual(self.api.get("/api/quotations/?status=sent").data, [])
         self.assertEqual(len(self.api.get(f"/api/quotations/?search=%23{self.enquiry.id}").data), 1)
+
+
+class StaffEnquiryTests(TestCase):
+    """Quoting a client directly: the owner records the request, then builds the quotation on it."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        self.owner = make("nimal", "owner")
+        self.api = as_user(self.owner)
+        self.package = Package.objects.create(name="Basic Photo Shoot", service_type="Photography", base_price=50000)
+        self.soon = (timezone.localdate() + timedelta(days=30)).isoformat()
+        self.past = (timezone.localdate() - timedelta(days=1)).isoformat()
+
+    def test_new_client_then_quotation(self):
+        body = {"new_client": {"client_type": "individual", "first_name": "Kasun", "last_name": "Perera",
+                               "email": "Kasun@Example.com", "phone": "077 123 4567"},
+                "service_type": "Photography", "event_date": self.soon, "budget": "60000", "details": "Engagement shoot"}
+        r = self.api.post("/api/enquiries/", body, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual((r.data["source"], r.data["status"], r.data["client"]["name"]), ("staff", "in_review", "Kasun Perera"))
+        user = User.objects.get(email="kasun@example.com")
+        self.assertEqual((user.role, user.has_usable_password(), user.username), ("client", False, "kasun"))
+        self.assertTrue(AuditLog.objects.filter(action__contains="taken by staff").exists())
+
+        q = self.api.post("/api/quotations/", {"enquiry": r.data["id"], "items": [{"package": self.package.id, "quantity": 1}]},
+                          format="json")
+        self.assertEqual(q.status_code, 201, q.data)
+        self.assertEqual(q.data["status"], "draft")
+
+        # the same email again is refused; pick the existing client instead
+        again = self.api.post("/api/enquiries/", body, format="json")
+        self.assertEqual(again.status_code, 400)
+        self.assertIn("email", str(again.data))
+
+    def test_existing_client_and_client_list(self):
+        Client.objects.create(client_type="company", company_name="Acme Ltd")
+        acme = self.api.get("/api/enquiries/clients/").data[0]
+        self.assertEqual(acme["name"], "Acme Ltd")
+        r = self.api.post("/api/enquiries/", {"client": acme["id"], "service_type": "Videography"}, format="json")
+        self.assertEqual((r.status_code, r.data["client"]["name"]), (201, "Acme Ltd"))
+
+    def test_validation_and_permissions(self):
+        c = Client.objects.create(client_type="company", company_name="Acme Ltd")
+        bad = [{"service_type": "Photography"},                                      # no client
+               {"client": c.id, "new_client": {"first_name": "A", "email": "a@b.lk"}, "service_type": "Photography"},
+               {"client": c.id, "service_type": "Weddings"},                         # unknown service
+               {"client": c.id, "service_type": "Photography", "event_date": self.past},
+               {"new_client": {"client_type": "company", "first_name": "A", "email": "a@b.lk"}, "service_type": "Photography"}]
+        for body in bad:
+            self.assertEqual(self.api.post("/api/enquiries/", body, format="json").status_code, 400, body)
+        manager = as_user(make("dilani", "manager"))
+        self.assertEqual(manager.get("/api/enquiries/clients/").status_code, 200)
+        self.assertEqual(manager.post("/api/enquiries/", {"client": c.id, "service_type": "Photography"}, format="json").status_code, 403)
+        self.assertEqual(as_user(make("cli", "client")).get("/api/enquiries/clients/").status_code, 403)

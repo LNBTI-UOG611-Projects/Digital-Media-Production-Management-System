@@ -16,7 +16,9 @@ export interface Package {
   base_price: string;
   revision_limit: number;
   is_active: boolean;
-  /** Quotation lines that use this package. Used packages can be archived but not deleted. */
+  /** When the owner deleted it, or null. Deleted packages are kept so they can be shown and restored. */
+  deleted_at: string | null;
+  /** Quotation lines that use this package. Deleting or archiving keeps it on those quotations. */
   usage_count: number;
   created_at: string;
   updated_at: string;
@@ -28,9 +30,17 @@ export interface AddOn {
   description: string;
   price: string;
   is_active: boolean;
+  deleted_at: string | null;
   usage_count: number;
   created_at: string;
   updated_at: string;
+}
+
+/** Where an item sits in the price list. */
+export type CatalogueStatus = "active" | "archived" | "deleted";
+
+export function catalogueStatus(x: { is_active: boolean; deleted_at: string | null }): CatalogueStatus {
+  return x.deleted_at ? "deleted" : x.is_active ? "active" : "archived";
 }
 
 export type PackageInput = Pick<Package, "name" | "service_type" | "description" | "base_price" | "revision_limit">;

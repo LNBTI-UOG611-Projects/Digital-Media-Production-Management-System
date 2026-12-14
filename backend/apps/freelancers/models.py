@@ -63,3 +63,20 @@ class Invitation(TimeStampedModel):
     freelancer = models.ForeignKey(FreelancerProfile, on_delete=models.CASCADE, related_name="invitations")
     expires_at = models.DateTimeField()
     status = models.CharField(max_length=20, default="pending")
+
+
+class TierChange(TimeStampedModel):
+    """One change to a freelancer's tier: approval, promotion, suspension, blacklisting or reinstatement.
+
+    The latest change into "suspended" or "blacklisted" holds the reason shown to the owner, and its from_tier
+    is where a reinstatement goes back to.
+    """
+    freelancer = models.ForeignKey(FreelancerProfile, on_delete=models.CASCADE, related_name="tier_changes")
+    from_tier = models.CharField(max_length=20, choices=FreelancerProfile.Tier.choices)
+    to_tier = models.CharField(max_length=20, choices=FreelancerProfile.Tier.choices)
+    reason = models.TextField(blank=True)
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL,
+                                   related_name="freelancer_tier_changes")
+
+    class Meta:
+        ordering = ("-created_at", "-id")

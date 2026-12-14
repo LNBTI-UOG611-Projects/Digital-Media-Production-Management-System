@@ -63,6 +63,7 @@ class Package(TimeStampedModel):
     base_price = models.DecimalField(max_digits=12, decimal_places=2)
     revision_limit = models.PositiveSmallIntegerField(default=2)
     is_active = models.BooleanField(default=True)  # archived packages stay on old quotations but can't be quoted again
+    deleted_at = models.DateTimeField(null=True, blank=True)  # set when the owner deletes it; the row is kept
 
     def __str__(self):
         return self.name
@@ -73,6 +74,7 @@ class AddOn(TimeStampedModel):
     description = models.TextField(blank=True)
     price = models.DecimalField(max_digits=12, decimal_places=2)
     is_active = models.BooleanField(default=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)  # set when the owner deletes it; the row is kept
 
     def __str__(self):
         return self.name

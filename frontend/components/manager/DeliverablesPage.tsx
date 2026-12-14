@@ -35,7 +35,7 @@ export default function DeliverablesPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <PageHead title="Deliverables" subtitle="Check every submission before the client sees it" />
+     {/* <PageHead title="Deliverables" subtitle="Check every submission before the client sees it" /> */}
       <Tabs label="Deliverable queue" value={queue} onChange={setQueue} tabs={[{ value: "pending", label: "Waiting for your check", count: data?.pending }, { value: "all", label: "All versions" }, { value: "slots", label: "Deliverables by project" }]} />
       {queue === "slots" && <DeliverableSlots />}
       <FormError message={act.error} />

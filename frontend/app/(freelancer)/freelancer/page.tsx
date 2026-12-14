@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Card from "@/components/freelancer/Card";
 import InvitationCard from "@/components/freelancer/InvitationCard";
 import OpenRoles from "@/components/freelancer/OpenRoles";
@@ -158,7 +159,10 @@ export default function FreelancerDashboardPage() {
           )}
         </Card>
 
-        <Card title="Availability this week">
+        <Card
+          title="Availability this week"
+          action={<Link href="/freelancer/availability" className="text-sm font-semibold text-burgundy underline-offset-2 hover:underline">Change</Link>}
+        >
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {availability.map((d) => (
               <li

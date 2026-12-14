@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -5,6 +6,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from rest_framework import serializers
+
+from apps.accounts.models import User
+from apps.clients.models import Client, ClientContact
 
 from .models import AddOn, Enquiry, Package, Quotation, QuotationItem
 
@@ -22,7 +26,7 @@ class _CatalogueSerializer(serializers.ModelSerializer):
         value = value.strip()
         if not value:
             raise serializers.ValidationError("Enter a name.")
-        clash = self.Meta.model.objects.filter(name__iexact=value)
+        clash = self.Meta.model.objects.filter(name__iexact=value, deleted_at__isnull=True)  # a deleted name can be reused
         if self.instance:
             clash = clash.exclude(pk=self.instance.pk)
         existing = clash.first()
@@ -32,6 +36,11 @@ class _CatalogueSerializer(serializers.ModelSerializer):
 
     def validate_description(self, value):
         return value.strip()
+
+    def validate(self, attrs):
+        if self.instance is not None and self.instance.deleted_at:
+            raise serializers.ValidationError({"detail": "This item is deleted. Restore it before changing it."})
+        return attrs
 
     @staticmethod
     def _price(value):
@@ -44,8 +53,8 @@ class PackageSerializer(_CatalogueSerializer):
     class Meta:
         model = Package
         fields = ("id", "name", "service_type", "description", "base_price", "revision_limit", "is_active",
-                  "usage_count", "created_at", "updated_at")
-        read_only_fields = ("id", "usage_count", "created_at", "updated_at")
+                  "deleted_at", "usage_count", "created_at", "updated_at")
+        read_only_fields = ("id", "deleted_at", "usage_count", "created_at", "updated_at")
 
     def validate_base_price(self, value):
         return self._price(value)
@@ -59,8 +68,9 @@ class PackageSerializer(_CatalogueSerializer):
 class AddOnSerializer(_CatalogueSerializer):
     class Meta:
         model = AddOn
-        fields = ("id", "name", "description", "price", "is_active", "usage_count", "created_at", "updated_at")
-        read_only_fields = ("id", "usage_count", "created_at", "updated_at")
+        fields = ("id", "name", "description", "price", "is_active", "deleted_at", "usage_count", "created_at",
+                  "updated_at")
+        read_only_fields = ("id", "deleted_at", "usage_count", "created_at", "updated_at")
 
     def validate_price(self, value):
         return self._price(value)
@@ -394,3 +404,89 @@ class QuotationWriteSerializer(serializers.ModelSerializer):
         if lines is not None:
             self._save_lines(q, lines)
         return q
+
+
+# ---------------------------------------------------------------- enquiries added by staff
+
+class NewClientSerializer(serializers.Serializer):
+    """A client the studio adds itself (a phone call or walk-in). Their account has no password until
+    the owner sets one on the Users page, so they cannot sign in yet."""
+    client_type = serializers.ChoiceField(choices=["individual", "company"], default="individual")
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+    company_name = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    position = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    email = serializers.EmailField()
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+
+    def validate_first_name(self, v):
+        v = v.strip()
+        if not v:
+            raise serializers.ValidationError("Enter a first name.")
+        return v
+
+    def validate_email(self, v):
+        v = v.strip().lower()
+        if User.objects.filter(email__iexact=v).exists():
+            raise serializers.ValidationError("Someone already uses this email. If they are a client, choose them "
+                                              "from the client list instead.")
+        return v
+
+    def validate(self, data):
+        data["company_name"] = data["company_name"].strip()
+        if data["client_type"] == "company" and not data["company_name"]:
+            raise serializers.ValidationError({"company_name": "A company needs a company name."})
+        if data["client_type"] == "individual":
+            data["company_name"] = ""
+        return data
+
+    @transaction.atomic
+    def create(self, data):
+        base = re.sub(r"[^A-Za-z0-9_.-]", "", data["email"].split("@")[0])[:24] or "client"
+        username, n = base, 1
+        while User.objects.filter(username__iexact=username).exists():
+            n += 1
+            username = f"{base}{n}"
+        user = User(username=username, email=data["email"], first_name=data["first_name"],
+                    last_name=data["last_name"].strip(), phone=data["phone"].strip(), role=User.Role.CLIENT)
+        user.set_unusable_password()
+        user.save()
+        client = Client.objects.create(client_type=data["client_type"], company_name=data["company_name"])
+        ClientContact.objects.create(client=client, user=user, position=data["position"].strip())
+        return client
+
+
+class StaffEnquirySerializer(serializers.Serializer):
+    """POST /api/enquiries/  record a request the studio took itself, so it can be quoted.
+    Give client (an existing client's id) or new_client (their details)."""
+    client = serializers.PrimaryKeyRelatedField(queryset=Client.objects.all(), required=False, allow_null=True)
+    new_client = NewClientSerializer(required=False, allow_null=True)
+    service_type = serializers.ChoiceField(choices=Package.ServiceType.choices)
+    event_date = serializers.DateField(required=False, allow_null=True)
+    budget = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, allow_null=True, min_value=Decimal("0"))
+    details = serializers.CharField(required=False, allow_blank=True, default="", max_length=5000)
+
+    def validate_event_date(self, v):
+        if v and v < timezone.localdate():
+            raise serializers.ValidationError("The event date cannot be in the past.")
+        return v
+
+    def validate(self, data):
+        has_client, has_new = data.get("client") is not None, data.get("new_client") is not None
+        if has_client == has_new:
+            raise serializers.ValidationError({"client": "Choose a client, or add a new one."})
+        return data
+
+    @transaction.atomic
+    def create(self, data):
+        if data.get("new_client") is not None:
+            nc = NewClientSerializer(data=self.initial_data["new_client"])
+            nc.is_valid(raise_exception=True)
+            client = nc.save()
+        else:
+            client = data["client"]
+        user = self.context["request"].user
+        return Enquiry.objects.create(
+            client=client, source="staff", service_type=data["service_type"], event_date=data.get("event_date"),
+            budget=data.get("budget"), details=data.get("details", "").strip(),
+            status=Enquiry.Status.IN_REVIEW, reviewed_by=user, reviewed_at=timezone.now())

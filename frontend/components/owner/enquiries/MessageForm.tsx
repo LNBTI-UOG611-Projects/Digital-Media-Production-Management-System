@@ -4,9 +4,8 @@ import { useState } from "react";
 import { Field, FormError, describe, inputClass, secondaryButton } from "@/components/owner/catalogue/ui";
 import { Button } from "@/components/ui/Button";
 import { ApiError } from "@/lib/api";
-import type { Enquiry } from "@/lib/types/enquiry";
 
-type Props = {
+type Props<T> = {
   id: string;
   label: string;
   hint: string;
@@ -15,13 +14,13 @@ type Props = {
   submitLabel: string;
   /** The field the server reports errors under, e.g. "message" or "reason". */
   field: string;
-  send: (text: string) => Promise<Enquiry>;
-  onDone: (enquiry: Enquiry) => void;
+  send: (text: string) => Promise<T>;
+  onDone: (result: T) => void;
   onCancel: () => void;
 };
 
-/** A message box for a question to the client or the reason an enquiry is declined. */
-export default function MessageForm({ id, label, hint, placeholder, initial = "", submitLabel, field, send, onDone, onCancel }: Props) {
+/** A message box that sends one piece of text: a question to a client, a reason for declining or deactivating. */
+export default function MessageForm<T>({ id, label, hint, placeholder, initial = "", submitLabel, field, send, onDone, onCancel }: Props<T>) {
   const [text, setText] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
