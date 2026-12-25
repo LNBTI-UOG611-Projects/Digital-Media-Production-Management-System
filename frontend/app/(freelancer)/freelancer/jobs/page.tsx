@@ -51,7 +51,6 @@ export default function JobBoardPage() {
   const header = (
     <div>
       <h1 className="font-display text-3xl text-burgundy">Job board</h1>
-      <p className="text-muted">Photo and video roles on Lova productions. Client details stay private until you are booked.</p>
     </div>
   );
 

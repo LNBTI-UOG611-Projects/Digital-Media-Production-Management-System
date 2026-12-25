@@ -82,11 +82,6 @@ export default function EnquiriesPage({ role }: { role: "owner" | "manager" }) {
     <div className="mx-auto max-w-7xl space-y-6">
       <div>
         <h1 className="font-display text-3xl text-burgundy">{role === "owner" ? "Enquiry review" : "Booking requests"}</h1>
-        <p className="text-muted">
-          {role === "owner"
-            ? "Accept or decline each request, ask the client if anything is missing, then quote."
-            : "Accept or decline the bookings and requests clients send, ask the client if anything is missing, then quote."}
-        </p>
       </div>
 
       <section aria-label="Enquiry summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -5,7 +5,7 @@ import Packages from "@/components/landing/Packages";
 import Portfolio from "@/components/landing/Portfolio";
 import VoiceDemos from "@/components/landing/VoiceDemos";
 import Footer from "@/components/landing/Footer";
-import ChatWidget from "@/components/landing/ChatWidget";
+import ChatWidget from "@/components/chatbot/ChatWidget";
 
 export default function LandingPage() {
   return (

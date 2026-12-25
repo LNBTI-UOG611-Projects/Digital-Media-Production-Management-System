@@ -53,7 +53,7 @@ export default function LeavePage() {
 
   return (
     <>
-      <PageHeader title="Leave" subtitle="Check your balance and request time off. Your manager approves each request." />
+      <PageHeader title="Leave" />
       {notice && <Notice onDismiss={() => setNotice("")}>{notice}</Notice>}
 
       <Loaded state={state}>

@@ -20,7 +20,7 @@ export default function FeedbackPage() {
   const state = useApi(getRatingSummary);
   return (
     <>
-      <PageHeader title="Feedback" subtitle="Ratings and comments from clients, managers and colleagues on your work. Rater names are kept private." />
+      <PageHeader title="Feedback" />
       <Loaded state={state}>
         {(s) =>
           s.rating_count === 0 && s.composite_score === null ? (

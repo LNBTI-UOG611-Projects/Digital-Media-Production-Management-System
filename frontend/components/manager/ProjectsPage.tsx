@@ -205,7 +205,7 @@ export default function ProjectsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHead title="Projects" subtitle="Every job from quotation to payment" actions={<Btn onClick={() => setCreating(true)}>New project</Btn>} />
+      <PageHead title="Projects" actions={<Btn onClick={() => setCreating(true)}>New project</Btn>} />
       <div className="flex flex-wrap gap-3">
         <div className="w-full sm:w-72">
           <label htmlFor="search" className="sr-only">Search projects</label>

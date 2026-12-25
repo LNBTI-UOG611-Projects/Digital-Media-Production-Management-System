@@ -30,6 +30,21 @@ class JobBoardTests(ManagerCase):
         self.assertEqual(self.post_role(self.role(self.large, "Editor")).status_code, 400)  # not photo or video
         self.assertEqual(self.post_role(self.role(self.large, "Photographer"), rate_min=9, rate_max=1).status_code, 400)
 
+    def test_post_new_role_on_a_project(self):
+        from apps.projects.models import ProjectRole
+        self.assertIn(self.large.id, [p["id"] for p in self.get("open-roles/").data["postable_projects"]])
+        self.assertNotIn(self.small.id, [p["id"] for p in self.get("open-roles/").data["postable_projects"]])
+        before = ProjectRole.objects.count()
+        r = self.post("open-roles/", {"project": self.large.id, "role_type": "Drone operator", "count": 2, "rate_min": 30000, "rate_max": 50000})
+        self.assertEqual(r.status_code, 201)
+        o = OpenRole.objects.get(id=r.data["id"])
+        self.assertEqual((o.project_role.project_id, o.project_role.role_type, o.project_role.count), (self.large.id, "Drone operator", 2))
+        # a role that cannot be posted is not left behind on the project
+        self.assertEqual(self.post("open-roles/", {"project": self.large.id, "role_type": "Editor"}).status_code, 400)
+        self.assertEqual(self.post("open-roles/", {"project": self.small.id, "role_type": "Photographer"}).status_code, 400)
+        self.assertEqual(self.post("open-roles/", {"project": self.large.id}).status_code, 400)
+        self.assertEqual(ProjectRole.objects.count(), before + 1)
+
     def test_list_offers_only_valid_roles(self):
         self.role(self.small, "Videographer")
         self.role(self.large, "Editor")

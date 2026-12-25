@@ -43,7 +43,6 @@ export default function SchedulePage() {
     <>
       <PageHeader
         title="My schedule"
-        subtitle="Your shoots, studio sessions and edit days for the next 30 days."
         action={
           <label className="flex items-center gap-2 text-sm text-charcoal">
             <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} className="h-4 w-4 accent-burgundy" />

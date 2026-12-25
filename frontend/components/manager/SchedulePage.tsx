@@ -215,7 +215,6 @@ export default function SchedulePage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-burgundy">Schedule</h1>
-          <p className="text-muted">Who is working when, who is on leave, and what is booked. Double bookings are marked.</p>
         </div>
         <Link href="/manager/projects" className="rounded-lg bg-burgundy px-4 py-2 text-sm font-semibold text-white hover:bg-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-peach focus-visible:ring-offset-2">Assign crew</Link>
       </div>

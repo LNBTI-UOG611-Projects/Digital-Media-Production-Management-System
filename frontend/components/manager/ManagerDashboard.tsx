@@ -7,7 +7,6 @@ import { KpiCard } from "@/components/manager/KpiCard";
 import { ScheduleGrid } from "@/components/manager/ScheduleGrid";
 import { getManagerDashboard, type ManagerDashboardData } from "@/lib/manager";
 
-const primaryBtn = "rounded-lg bg-burgundy px-4 py-2 text-sm font-semibold text-white transition hover:bg-wine focus:outline-none focus-visible:ring-2 focus-visible:ring-peach focus-visible:ring-offset-2";
 const outlineBtn = "rounded-lg border border-burgundy px-4 py-2 text-sm font-semibold text-burgundy transition hover:bg-burgundy hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-peach focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-burgundy";
 
 /** The date (YYYY-MM-DD) that is `weeks` weeks from today, in the visitor's own time zone. */
@@ -52,8 +51,6 @@ export default function ManagerDashboard() {
             <button type="button" className={outlineBtn} onClick={() => setWeekOffset(0)} disabled={weekOffset === 0}>This week</button>
             <button type="button" className={outlineBtn} onClick={() => setWeekOffset((w) => w + 1)} aria-label="Next week">→</button>
           </div>
-          <Link href="/manager/job-board/new" className={outlineBtn}>Post open role</Link>
-          <Link href="/manager/schedule/assign" className={primaryBtn}>Assign crew</Link>
         </div>
       </div>
 
@@ -65,14 +62,14 @@ export default function ManagerDashboard() {
       )}
 
       {!data && !error && (
-        <div className="grid animate-pulse gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (<div key={i} className="h-32 rounded-xl border border-line bg-white" />))}
+        <div className="grid animate-pulse gap-4 sm:grid-cols-3" aria-hidden="true">
+          {[0, 1, 2].map((i) => (<div key={i} className="h-32 rounded-xl border border-line bg-white" />))}
         </div>
       )}
 
       {data && (
         <div className={`space-y-5 transition-opacity ${loading ? "opacity-50" : ""}`} aria-busy={loading}>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-3">
             {data.kpis.map((k) => (<KpiCard key={k.label} kpi={k} />))}
           </div>
 
@@ -95,7 +92,7 @@ export default function ManagerDashboard() {
             </Card>
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-3">
+          <div className="grid gap-5 xl:grid-cols-2">
             <Card title="Workload this week">
               {data.workload.length === 0 ? (
                 <p className="py-4 text-sm text-muted">No employees yet.</p>
@@ -133,25 +130,6 @@ export default function ManagerDashboard() {
                         <p className="text-sm font-bold text-burgundy">{Math.round(a.match)}%</p>
                         <p className="text-[11px] text-muted">match</p>
                       </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <Card id="at-risk" title="Projects at risk" className="scroll-mt-24">
-              {data.at_risk.length === 0 ? (
-                <p className="py-4 text-sm text-muted">Nothing at risk right now.</p>
-              ) : (
-                <ul>
-                  {data.at_risk.map((p) => (
-                    <li key={p.title} className="border-b border-line py-3 last:border-0">
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="text-sm font-semibold text-charcoal">{p.title}</p>
-                        <span className="shrink-0 rounded-full bg-burgundy px-2.5 py-0.5 text-xs font-semibold text-white">At risk</span>
-                      </div>
-                      <p className="mt-1 text-sm text-muted">{p.reason}</p>
-                      <p className="mt-0.5 text-xs text-muted">{p.due}</p>
                     </li>
                   ))}
                 </ul>

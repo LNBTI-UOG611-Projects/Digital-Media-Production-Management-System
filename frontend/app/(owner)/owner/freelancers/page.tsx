@@ -37,7 +37,6 @@ export default function FreelancersPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-burgundy">Freelancers</h1>
-          <p className="text-muted">Approve, promote, suspend, blacklist and reinstate outside crew.</p>
         </div>
         <Link href="/owner/freelancers/blacklisted" className={linkClass}>See blacklisted freelancers</Link>
       </div>

@@ -78,7 +78,6 @@ export default function TimesheetPage() {
     <>
       <PageHeader
         title="Timesheet & check-in"
-        subtitle="Check in when you arrive for a shoot, and log the hours you work each day."
         action={
           <select aria-label="Period" value={range} onChange={(e) => setRange(Number(e.target.value))} className={`${inputClass} w-auto`}>
             {RANGES.map((r) => (

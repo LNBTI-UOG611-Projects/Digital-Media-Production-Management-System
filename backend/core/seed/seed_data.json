@@ -1903,32 +1903,254 @@
    {
     "id": 1,
     "question": "What services do you offer?",
-    "answer": "Photography, videography, voice-overs and presenting."
+    "answer": "Lova Marketing offers photography, videography, voice-over and presenting, for events, brands and businesses. Larger photo and video projects may bring in extra crew; voice-over and presenting are always done by our own studio team.",
+    "keywords": "services, what do you do, kind of work, what work, work, what you offer, offer, photography, videography, voice-over, presenting, types of work",
+    "category": "services",
+    "is_active": true,
+    "sort_order": 10
    },
    {
     "id": 2,
     "question": "How many revisions are included?",
-    "answer": "Each package lists its revision limit. Extra revisions are charged."
+    "answer": "Each package includes a set number of revision rounds, shown with the package and on your quotation. You ask for changes on the proof in your client portal. If you need more rounds than your package includes, extra revisions can be added for a fee.",
+    "keywords": "revisions, revision rounds, changes, edits, amend, redo, how many changes, extra revision",
+    "category": "packages",
+    "is_active": true,
+    "sort_order": 20
    },
    {
     "id": 3,
     "question": "How long does delivery take?",
-    "answer": "Most projects are delivered within 2 to 3 weeks after the shoot."
+    "answer": "Most projects are delivered within 2 to 3 weeks after the shoot or recording. If you need it sooner, rush delivery is available as an add-on. The studio confirms your delivery date with you.",
+    "keywords": "turnaround, how long, delivery time, when will it be ready, deadline, how soon, wait",
+    "category": "delivery",
+    "is_active": true,
+    "sort_order": 30
    },
    {
     "id": 4,
-    "question": "Can I choose my voice-over artist?",
-    "answer": "Yes. Browse the demos and select your preferred voice."
+    "question": "Who does the voice-over and presenting?",
+    "answer": "Voice-over and presenting are done only by Lova's own studio staff, never by freelancers. You can mention a preference in your enquiry, and the studio confirms who is available for your date.",
+    "keywords": "voice-over artist, freelancer voice-over, freelance presenter, freelancer, voice artist, choose voice, presenter, host, mc, who will present, who records, narrator, studio staff",
+    "category": "services",
+    "is_active": true,
+    "sort_order": 40
    },
    {
     "id": 5,
     "question": "How do I pay?",
-    "answer": "Pay online or upload a bank transfer slip in your portal."
+    "answer": "Log in to your client portal and open the invoice. You can pay by card online, or pay by bank transfer and upload the slip. The studio checks bank slips, and the invoice updates once your payment is approved.",
+    "keywords": "pay, pay my invoice, pay an invoice, invoice, payment, payment methods, bank transfer, card, upload slip, how to pay, pay online",
+    "category": "payments",
+    "is_active": true,
+    "sort_order": 50
    },
    {
     "id": 6,
     "question": "When do I get the final files?",
-    "answer": "Final files are released after the balance is paid."
+    "answer": "You first get a proof link to review in your client portal. Once you approve it and the project's balance is paid, the final download link unlocks in your portal.",
+    "keywords": "final files, final link, download, get my files, full resolution, when do i receive, final delivery",
+    "category": "delivery",
+    "is_active": true,
+    "sort_order": 60
+   },
+   {
+    "id": 7,
+    "question": "How does booking work?",
+    "answer": "1) Send an enquiry from this chat or the request form. 2) The studio reviews it and sends you a quotation. 3) You accept the quotation and receive a deposit invoice. 4) Once the deposit is received and checked, the studio confirms your booking. 5) After the shoot you review proofs, pay the balance, and the final files unlock.",
+    "keywords": "how does booking work, booking process, how to book, steps, process, how do i book, reserve, book a shoot",
+    "category": "booking",
+    "is_active": true,
+    "sort_order": 70
+   },
+   {
+    "id": 8,
+    "question": "What packages do you have?",
+    "answer": "We have packages for photography, videography, voice-over and presenting. Each has a starting price and a set number of revision rounds. Ask me \"show me your packages\" to see the current list and prices.",
+    "keywords": "packages, package list, options, plans, what packages",
+    "category": "packages",
+    "is_active": true,
+    "sort_order": 80
+   },
+   {
+    "id": 9,
+    "question": "Do I need to pay a deposit?",
+    "answer": "Yes. After you accept a quotation you receive a deposit invoice. Your booking is confirmed by the studio once the deposit has been received and checked. The deposit amount is shown on your quotation and invoice.",
+    "keywords": "deposit, advance, pay upfront, down payment, booking fee, how much deposit, deposit amount",
+    "category": "payments",
+    "is_active": true,
+    "sort_order": 90
+   },
+   {
+    "id": 10,
+    "question": "When do I pay the balance?",
+    "answer": "The balance is invoiced as a final invoice once your work is ready. It needs to be paid before the final files are released.",
+    "keywords": "balance, final payment, final invoice, remaining amount, pay the rest, second payment",
+    "category": "payments",
+    "is_active": true,
+    "sort_order": 100
+   },
+   {
+    "id": 11,
+    "question": "How do proof links work?",
+    "answer": "When a draft is ready, the team shares a proof link in your client portal. Review it there, then either approve it or request changes. Each request for changes uses one of your revision rounds.",
+    "keywords": "proof, proof link, preview, review, draft, watermark, check before final",
+    "category": "delivery",
+    "is_active": true,
+    "sort_order": 110
+   },
+   {
+    "id": 12,
+    "question": "How do I approve my photos or video?",
+    "answer": "Open the project in your client portal, review the proof and press Approve. If something needs changing, choose Request changes and describe what you'd like.",
+    "keywords": "approve, approval, accept the proof, sign off, happy with it, request changes",
+    "category": "delivery",
+    "is_active": true,
+    "sort_order": 120
+   },
+   {
+    "id": 13,
+    "question": "What is your cancellation policy?",
+    "answer": "Please tell the studio as soon as you can if you need to cancel. Cancellation terms are set out with your quotation, and any refund of payments already made is decided by the studio. Ask for a person in this chat to discuss your booking.",
+    "keywords": "cancel, cancellation, cancel my booking, refund, money back, cancellation fee",
+    "category": "booking",
+    "is_active": true,
+    "sort_order": 130
+   },
+   {
+    "id": 14,
+    "question": "Can I change the date of my booking?",
+    "answer": "Usually, yes, if the team is free on the new date. Ask for a person in this chat or contact the studio, and the studio will confirm whether the new date works.",
+    "keywords": "reschedule, change date, move my booking, move my shoot, another day, another date, postpone, different date, new date",
+    "category": "booking",
+    "is_active": true,
+    "sort_order": 140
+   },
+   {
+    "id": 15,
+    "question": "What are your studio hours?",
+    "answer": "The studio is open Monday to Friday, 9am to 6pm. You can chat with me at any time; messages for the team are answered during studio hours.",
+    "keywords": "studio hours, opening hours, open, when are you open, office hours, working hours, weekend, saturday, sunday",
+    "category": "contact",
+    "is_active": true,
+    "sort_order": 150
+   },
+   {
+    "id": 16,
+    "question": "How can I contact you?",
+    "answer": "The quickest way is to ask for a person here in the chat during studio hours (Monday to Friday, 9am to 6pm). You can also send a request from the website's request form, and the team will get back to you.",
+    "keywords": "contact, contact details, phone number, email address, call you, reach you, get in touch, speak to someone",
+    "category": "contact",
+    "is_active": true,
+    "sort_order": 160
+   },
+   {
+    "id": 17,
+    "question": "How do I become a freelancer with Lova?",
+    "answer": "Create a freelancer account from the freelancer sign-up page, add your skills and portfolio, and apply for open roles on the job board. Freelancers work on photography and videography for larger projects; voice-over and presenting are done by studio staff only.",
+    "keywords": "become a freelancer, join, freelance, work with you, apply, job, career, photographer job, videographer job, sign up as freelancer",
+    "category": "careers",
+    "is_active": true,
+    "sort_order": 170
+   },
+   {
+    "id": 18,
+    "question": "Can I get a discount?",
+    "answer": "Any discount is decided by the studio and shown on your quotation. I can't offer or confirm discounts in this chat, but you can mention it in your enquiry.",
+    "keywords": "discount, discounts, student discount, offer, promotion, deal, cheaper, reduce the price, loyalty, special price",
+    "category": "pricing",
+    "is_active": true,
+    "sort_order": 180
+   },
+   {
+    "id": 19,
+    "question": "How do I get a quotation?",
+    "answer": "Start an enquiry in this chat or use the request form. The studio reviews your request and sends a quotation to your client portal, where you can accept or reject it.",
+    "keywords": "quotation, quote, estimate, get a quote, price for my event, custom price",
+    "category": "booking",
+    "is_active": true,
+    "sort_order": 190
+   },
+   {
+    "id": 20,
+    "question": "How long is a quotation valid?",
+    "answer": "Each quotation shows an expiry date. Accept it in your client portal before then; after that, ask the studio for a new one.",
+    "keywords": "quotation expiry, valid, validity, expire, how long is the quote valid, accept quotation",
+    "category": "booking",
+    "is_active": true,
+    "sort_order": 200
+   },
+   {
+    "id": 21,
+    "question": "Do you shoot on location?",
+    "answer": "Yes. We work in our own studios or at your location. Add the location to your enquiry, and any travel costs appear on your quotation.",
+    "keywords": "location, on site, travel, venue, outside colombo, come to us, outdoor",
+    "category": "services",
+    "is_active": true,
+    "sort_order": 210
+   },
+   {
+    "id": 22,
+    "question": "Do you have a studio?",
+    "answer": "Yes. We have studio space for photography and voice recording. The team books it for your project when needed.",
+    "keywords": "studio, photo studio, recording studio, voice studio, studio hire, studio space",
+    "category": "services",
+    "is_active": true,
+    "sort_order": 220
+   },
+   {
+    "id": 23,
+    "question": "What should I include in my enquiry?",
+    "answer": "Tell us the service, the date, the location and what the work is for. You can also add a creative brief and reference links so the team understands your style.",
+    "keywords": "brief, creative brief, what to include, details, references, mood board, prepare",
+    "category": "booking",
+    "is_active": true,
+    "sort_order": 230
+   },
+   {
+    "id": 24,
+    "question": "How do I create a client account?",
+    "answer": "Choose Register on the website, fill in your details and verify your email address. Then you can send requests and follow your projects, quotations and invoices in the client portal.",
+    "keywords": "create account, register, sign up, client account, login, portal access, verify email",
+    "category": "account",
+    "is_active": true,
+    "sort_order": 240
+   },
+   {
+    "id": 25,
+    "question": "How can I follow my project?",
+    "answer": "Log in to your client portal to see your project's stage, proofs, quotations and invoices. If you are logged in, you can also ask me \"what's the status of my project?\"",
+    "keywords": "track project, follow progress, project updates, portal, where is my project",
+    "category": "account",
+    "is_active": true,
+    "sort_order": 250
+   },
+   {
+    "id": 26,
+    "question": "Has my bank transfer been received?",
+    "answer": "Bank transfer slips are checked by the studio during studio hours. Your invoice shows the payment as pending until it is approved, then the balance updates.",
+    "keywords": "payment received, slip checked, payment pending, did you get my payment, bank slip, confirm payment",
+    "category": "payments",
+    "is_active": true,
+    "sort_order": 260
+   },
+   {
+    "id": 27,
+    "question": "Do you offer drone footage?",
+    "answer": "Yes, drone footage is available as an add-on to a video package. Ask me \"what add-ons do you have?\" to see the current price.",
+    "keywords": "drone, aerial, drone shots, aerial footage",
+    "category": "pricing",
+    "is_active": true,
+    "sort_order": 270
+   },
+   {
+    "id": 28,
+    "question": "Can I get my work faster?",
+    "answer": "Yes, rush delivery is available as an add-on. The studio confirms the delivery date it can meet for your project.",
+    "keywords": "rush, urgent, urgently, need it soon, faster, express, quick delivery, asap, rush delivery",
+    "category": "pricing",
+    "is_active": true,
+    "sort_order": 280
    }
   ],
   "chat_message": [

@@ -31,9 +31,6 @@ export default function BlacklistedPage() {
       </Link>
       <div>
         <h1 className="font-display text-3xl text-burgundy">Blacklisted freelancers</h1>
-        <p className="text-muted">
-          They cannot apply for jobs, accept invitations or be booked. They can still sign in to see their past work.
-        </p>
       </div>
 
       <div aria-live="polite">

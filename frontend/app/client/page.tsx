@@ -11,7 +11,6 @@ export default function ClientDashboardPage() {
     <>
       <PageHeader
         title="Dashboard"
-        subtitle="Everything that needs your attention, in one place."
         action={
           <Link href="/client/requests/new" className="rounded-lg bg-burgundy px-4 py-2 text-sm font-semibold text-white hover:bg-wine">
             + New request

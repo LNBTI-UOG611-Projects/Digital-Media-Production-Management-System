@@ -71,7 +71,6 @@ export default function UsersPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-burgundy">Users and roles</h1>
-          <p className="text-muted">Who can sign in to Lova, and what each role can do.</p>
         </div>
         <Button className="inline-flex items-center gap-2" onClick={() => setAdding(true)}>
           <UserPlus size={18} aria-hidden="true" /> Add a team member

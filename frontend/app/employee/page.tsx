@@ -9,7 +9,7 @@ export default function EmployeeDashboard() {
   const state = useApi(getDashboard);
   return (
     <>
-      <PageHeader title="Dashboard" subtitle="Your day at a glance." />
+      <PageHeader title="Dashboard" />
       <Loaded state={state}>{(d) => <DashboardView d={d} />}</Loaded>
     </>
   );

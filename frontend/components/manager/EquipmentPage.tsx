@@ -101,7 +101,7 @@ export default function EquipmentPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <PageHead title="Equipment and studios" subtitle="Who has what, and when it is free" actions={<>
+      <PageHead title="Equipment and studios" actions={<>
         <Btn variant="outline" onClick={() => setBookingForm({ kind: "studio" })}>Book studio</Btn>
         <Btn variant="outline" onClick={() => setBookingForm({ kind: "equipment" })}>Book equipment</Btn>
         <Btn onClick={() => setItemForm({})}>Add equipment</Btn>

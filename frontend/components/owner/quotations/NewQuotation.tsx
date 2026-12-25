@@ -42,7 +42,6 @@ function PickEnquiry() {
       <Link href="/owner/quotations" className={backLink}><ArrowLeft size={16} aria-hidden="true" /> Quotations</Link>
       <div>
         <h1 className="font-display text-3xl text-burgundy">New quotation</h1>
-        <p className="text-muted">Quote an enquiry that came in, or a client who phoned or walked in.</p>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">

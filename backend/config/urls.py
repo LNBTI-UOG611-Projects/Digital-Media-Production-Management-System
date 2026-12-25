@@ -61,6 +61,7 @@ urlpatterns = [
     path("api/public/", include("apps.public.urls")),    # public website (Member 1)
     path("api/client/", include("apps.clients.urls")),   # client portal (Member 1)
     path("api/", include("apps.employees.urls")),        # employee portal (Member 1)
+    path("api/chat/", include("apps.chatbot.urls")),      # chatbot, public: guests and every role
 ]
 
 if settings.DEBUG:

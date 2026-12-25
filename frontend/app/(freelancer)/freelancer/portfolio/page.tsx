@@ -76,7 +76,6 @@ export default function PortfolioPage() {
           <div className="min-w-0">
             <h1 className="font-display text-3xl text-burgundy">Portfolio</h1>
             <p className="font-semibold">{owner.name}{owner.location && <span className="font-normal text-muted"> · {owner.location}</span>}</p>
-            <p className="max-w-xl text-muted">Your best work. The studio checks each piece, and you can show it when you apply for jobs.</p>
           </div>
         </div>
         {can_edit && (

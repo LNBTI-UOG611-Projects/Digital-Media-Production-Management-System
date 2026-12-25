@@ -147,7 +147,7 @@ export default function ProfilePage() {
   const me = useApi<Me>("/auth/me/");
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <PageHead title="Profile & settings" subtitle="Your name, phone number, email and password" />
+      <PageHead title="Profile & settings" />
       {me.error && <ErrorBox message={me.error} onRetry={me.reload} />}
       {!me.data && !me.error && <Loading />}
       {me.data && <DetailsForm key={me.data.id} me={me.data} onSaved={me.reload} />}

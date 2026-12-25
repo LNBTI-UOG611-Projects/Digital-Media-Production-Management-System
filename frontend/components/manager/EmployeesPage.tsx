@@ -95,7 +95,7 @@ export default function EmployeesPage() {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHead title="Employees" subtitle="Skills, licences and workload for your team. New employees are added by the owner." />
+      <PageHead title="Employees" />
       {error && <ErrorBox message={error} onRetry={reload} />}
       {!data && loading && <Loading />}
       {data && (data.results.length === 0 ? <Empty>No employees yet.</Empty> : (

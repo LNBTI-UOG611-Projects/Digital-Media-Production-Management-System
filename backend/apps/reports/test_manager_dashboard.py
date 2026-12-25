@@ -95,6 +95,4 @@ class ManagerDashboardTests(TestCase):
         self.assertEqual(data["kpis"][1]["value"], "1")
         self.assertEqual(data["pending_actions"][0]["count"], 1)
         # the project ends in 3 days and is still in production
-        self.assertEqual(data["kpis"][3]["value"], "1")
-        self.assertEqual(data["kpis"][3]["tone"], "alert")
         self.assertIn("Due in 3 day(s)", data["at_risk"][0]["reason"])

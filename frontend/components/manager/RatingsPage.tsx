@@ -60,7 +60,7 @@ export default function RatingsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <PageHead title="Ratings" subtitle="Scores combine your ratings, client ratings, peer ratings and on-time delivery" />
+      <PageHead title="Ratings" />
       <Tabs label="Ratings sections" value={tab} onChange={setTab} tabs={[{ value: "people", label: "Scores" }, { value: "rate", label: "To rate", count: pending.data?.results.length }]} />
 
       {tab === "people" && (<>

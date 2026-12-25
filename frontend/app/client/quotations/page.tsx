@@ -43,7 +43,6 @@ export default function QuotationsPage() {
     <>
       <PageHeader
         title="Quotations"
-        subtitle="Review the price for your project and accept it to get started."
         action={
           <Link href="/client/requests/new" className="rounded-lg bg-burgundy px-4 py-2 text-sm font-semibold text-white hover:bg-wine">
             Request a quotation

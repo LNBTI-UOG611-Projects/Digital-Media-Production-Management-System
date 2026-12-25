@@ -40,8 +40,8 @@ export const requestNotes = (b: Pick<BookingRow, "details" | "brief" | "referenc
   [b.details, b.brief, b.references.length ? `Reference links:\n${b.references.join("\n")}` : ""].filter(Boolean).join("\n\n");
 type Data = { results: BookingRow[]; open: Record<RequestType, number>; templates: { id: number; name: string }[] };
 
-const KINDS = ["booking", "quotation", "inquiry", ""] as const;
-const KIND_LABEL: Record<(typeof KINDS)[number], string> = { booking: "Bookings", quotation: "Quotation requests", inquiry: "Questions", "": "All" };
+const KINDS = ["booking", "quotation", ""] as const;
+const KIND_LABEL: Record<(typeof KINDS)[number], string> = { booking: "Bookings", quotation: "Quotation requests", "": "All" };
 
 /**
  * /manager/bookings?id=<id> (the link in request notifications) shows just that request, whatever its type or status.
@@ -69,7 +69,7 @@ function Bookings({ linked }: { linked: number | null }) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHead title="Bookings" subtitle="Requests clients sent from their portal. Quote a request, or start a project from a booking without a quotation." />
+      <PageHead title="Bookings" />
       {linked && q === `#${linked}` && (
         <p role="status" className="rounded-xl border border-line border-l-4 border-l-gold bg-white px-4 py-2 text-sm">
           Showing request #{linked} from your notification.{" "}

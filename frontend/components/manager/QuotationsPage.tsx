@@ -27,7 +27,7 @@ export default function QuotationsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHead title="Quotations" subtitle="Draft, send and record the client's answer. Accepted quotations can become projects."
+      <PageHead title="Quotations"
         actions={<Btn onClick={() => setCreating(true)}>New quotation</Btn>} />
       {clientId && (
         <p className="text-sm text-muted">Showing one client&apos;s quotations. <Link href="/manager/quotations" className="text-burgundy hover:underline">Show all</Link></p>

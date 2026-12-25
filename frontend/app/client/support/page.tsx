@@ -84,7 +84,7 @@ export default function SupportPage() {
 
   return (
     <>
-      <PageHeader title="Help & chat" subtitle="Get quick answers from our assistant, or talk to a member of the team." />
+      <PageHeader title="Help & chat" />
       <Card className="flex h-[34rem] flex-col p-0">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <p className="font-semibold text-charcoal">

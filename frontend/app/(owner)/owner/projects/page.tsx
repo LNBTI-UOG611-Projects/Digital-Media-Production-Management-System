@@ -112,7 +112,6 @@ export default function ProjectsCostingPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-burgundy">Projects and costing</h1>
-          <p className="text-muted">What each project earns, what it costs, and what is still to collect.</p>
         </div>
         <button type="button" className={secondaryButton} onClick={() => downloadCsv(visible)} disabled={visible.length === 0}>
           <Download size={16} aria-hidden="true" /> Export CSV

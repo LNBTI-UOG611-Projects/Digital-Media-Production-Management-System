@@ -89,7 +89,7 @@ export default function QuoteForm({ quote, clientId, request, onClose, onDone }:
               <Input id="qf-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} required />
             </Field>
           </div>
-          <LineItems lines={lines} onChange={setLines} errors={act.fields.items} catalog={catalog} />
+          <LineItems lines={lines} onChange={setLines} errors={act.fields.items} catalog={catalog} label="Items" />
           {confirmSend ? (
             <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-burgundy bg-peach/20 px-4 py-3">
               <p className="mr-auto text-sm text-charcoal">Send to the client now? They are notified, and the quotation can no longer be edited.</p>

@@ -19,7 +19,7 @@ export default function FreelancersPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHead title="Freelancers" subtitle="Check portfolios, then approve, suspend or promote" />
+      <PageHead title="Freelancers" />
       <Tabs label="Freelancer tier" value={tier} onChange={setTier} tabs={tabs} />
       {error && <ErrorBox message={error} onRetry={reload} />}
       {!data && loading && <Loading />}

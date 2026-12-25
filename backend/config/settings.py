@@ -199,6 +199,8 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Turns the Manager's RuleViolation into the same 400/403 JSON bodies as DRF; everything else is handled as usual.
     "EXCEPTION_HANDLER": "apps.manager.exceptions.exception_handler",
+    # Only views that name a scope are throttled (the public chatbot, apps/chatbot/throttles.py).
+    "DEFAULT_THROTTLE_RATES": {"chat_message": "20/min", "chat_ip": "60/min", "chat_session": "20/hour"},
 }
 
 SIMPLE_JWT = {
@@ -207,3 +209,10 @@ SIMPLE_JWT = {
 }
 
 CORS_ALLOWED_ORIGINS = ["http://localhost:3000"]
+# X-Chat-Token: a guest's proof that a chatbot session is theirs (apps/chatbot/services/access.py).
+from corsheaders.defaults import default_headers  # noqa: E402
+CORS_ALLOW_HEADERS = (*default_headers, "x-chat-token")
+
+# Chatbot: the lowest FAQ match confidence (0 to 1) it answers with, and how many bookings make a day look busy.
+CHATBOT_FAQ_THRESHOLD = 0.25
+CHATBOT_BUSY_DAY = 3

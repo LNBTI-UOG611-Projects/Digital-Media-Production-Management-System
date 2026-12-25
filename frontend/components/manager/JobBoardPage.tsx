@@ -15,26 +15,55 @@ import { fmtDateTime, money, titleCase } from "@/lib/format";
 import { useAction, useApi } from "@/lib/useApiClient";
 
 type Role = { id: number; project_id: number; project: string; role_type: string; rate_min: string | null; rate_max: string | null; status: string; applications: number; invitations: number; deadline: string | null };
-type Data = { results: Role[]; postable_roles: { id: number; label: string }[] };
+type Data = { results: Role[]; postable_roles: { id: number; label: string }[]; postable_projects: { id: number; title: string }[] };
 
-function PostRole({ options, onClose, onDone }: { options: Data["postable_roles"]; onClose: () => void; onDone: () => void }) {
+/** Role types freelancers may fill (photo and video kinds only: the backend checks the same rule). */
+const NEW_ROLE_TYPES = ["Photographer", "Videographer", "Camera operator", "Drone operator"];
+
+function PostRole({ options, projects, onClose, onDone }: { options: Data["postable_roles"]; projects: Data["postable_projects"]; onClose: () => void; onDone: () => void }) {
+  const [mode, setMode] = useState<"existing" | "new">(options.length ? "existing" : "new");
   const [role, setRole] = useState("");
+  const [project, setProject] = useState("");
+  const [roleType, setRoleType] = useState(NEW_ROLE_TYPES[0]);
+  const [count, setCount] = useState("1");
   const [lo, setLo] = useState("");
   const [hi, setHi] = useState("");
   const [deadline, setDeadline] = useState("");
   const [requirements, setRequirements] = useState("");
   const act = useAction();
   const guard = useConfirmedSubmit();
+  const err = (k: string) => act.fields[k]?.[0];
+  const target = mode === "existing" ? { project_role: role } : { project, role_type: roleType, count };
+  const ready = mode === "existing" ? Boolean(role) : Boolean(project && roleType && Number(count) >= 1);
+  const label = mode === "existing" ? options.find((o) => String(o.id) === role)?.label
+    : `${projects.find((p) => String(p.id) === project)?.title}: ${roleType}`;
   async function save() {
-    const out = await act.run(() => apiPost("/manager/open-roles/", { project_role: role, rate_min: lo, rate_max: hi, deadline, requirements }));
+    const out = await act.run(() => apiPost("/manager/open-roles/", { ...target, rate_min: lo, rate_max: hi, deadline, requirements }));
     if (out) onDone();
   }
   return (
     <Modal title="Post an open role" onClose={onClose}>
-      {options.length === 0 ? <Empty>No role can be posted. Roles must be photo or video roles on a large project, and still unfilled.</Empty> : (
+      {options.length === 0 && projects.length === 0 ? <Empty>No role can be posted. Freelancers only work on large projects, and there is no large project still in progress. Tick &ldquo;Hire freelancers&rdquo; on a project first.</Empty> : (
         <div className="space-y-4">
           <FormError message={act.error} />
-          <Field label="Role" htmlFor="role"><Select id="role" value={role} onChange={(e) => setRole(e.target.value)}><option value="">Choose a role…</option>{options.map((o) => (<option key={o.id} value={o.id}>{o.label}</option>))}</Select></Field>
+          {options.length > 0 && projects.length > 0 && (
+            <div role="radiogroup" aria-label="Which role" className="flex gap-4 text-sm">
+              <label className="flex items-center gap-2"><input type="radio" name="mode" checked={mode === "existing"} onChange={() => setMode("existing")} className="accent-burgundy" />A role already on a project</label>
+              <label className="flex items-center gap-2"><input type="radio" name="mode" checked={mode === "new"} onChange={() => setMode("new")} className="accent-burgundy" />A new role</label>
+            </div>
+          )}
+          {mode === "existing" ? (
+            <Field label="Role" htmlFor="role" error={err("project_role")}><Select id="role" value={role} onChange={(e) => setRole(e.target.value)}><option value="">Choose a role…</option>{options.map((o) => (<option key={o.id} value={o.id}>{o.label}</option>))}</Select></Field>
+          ) : (
+            <>
+              <Field label="Project" htmlFor="project" error={err("project")} hint="Large projects only: freelancers cannot work on small ones."><Select id="project" value={project} onChange={(e) => setProject(e.target.value)}><option value="">Choose a project…</option>{projects.map((p) => (<option key={p.id} value={p.id}>{p.title}</option>))}</Select></Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Role type" htmlFor="role-type" error={err("role_type") ?? err("project_role")}><Select id="role-type" value={roleType} onChange={(e) => setRoleType(e.target.value)}>{NEW_ROLE_TYPES.map((t) => (<option key={t} value={t}>{t}</option>))}</Select></Field>
+                <Field label="People needed" htmlFor="count" error={err("count")}><Input id="count" type="number" min="1" max="50" value={count} onChange={(e) => setCount(e.target.value)} /></Field>
+              </div>
+              <p className="text-xs text-muted">The role is added to the project and posted together.</p>
+            </>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Field label="Lowest rate (LKR)" htmlFor="lo"><Input id="lo" type="number" rule="money" min="0" value={lo} onChange={(e) => setLo(e.target.value)} /></Field>
             <Field label="Highest rate (LKR)" htmlFor="hi"><Input id="hi" type="number" rule="money" min={lo || "0"} value={hi} onChange={(e) => setHi(e.target.value)} /></Field>
@@ -44,9 +73,9 @@ function PostRole({ options, onClose, onDone }: { options: Data["postable_roles"
           <p className="text-xs text-muted">Freelancers see the role, date and rate range. The client&apos;s name stays hidden until they are confirmed.</p>
           <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Cancel</Btn><Btn onClick={(e) => guard.request(e.currentTarget, {
             title: "Post this role on the job board?",
-            message: <p>{options.find((o) => String(o.id) === role)?.label} becomes visible to freelancers, who can apply straight away.</p>,
+            message: <p>{label} becomes visible to freelancers, who can apply straight away.</p>,
             confirmLabel: "Post role",
-          }, save)} disabled={!role || act.busy}>Post role</Btn></div>
+          }, save)} disabled={!ready || act.busy}>Post role</Btn></div>
         </div>
       )}
       {guard.modal}
@@ -61,7 +90,7 @@ export default function JobBoardPage() {
   const { data, error, loading, reload } = useApi<Data>(`/manager/open-roles/?status=${status}`);
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <PageHead title="Job board" subtitle="Large-project roles that freelancers can request" actions={<Btn onClick={() => setPosting(true)}>Post open role</Btn>} />
+      <PageHead title="Job board" actions={<Btn onClick={() => setPosting(true)}>Post open role</Btn>} />
       <div className="w-48"><label htmlFor="status" className="sr-only">Role status</label><Select id="status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="open">Open</option><option value="filled">Filled</option><option value="closed">Closed</option><option value="cancelled">Cancelled</option></Select></div>
       {error && <ErrorBox message={error} onRetry={reload} />}
       {!data && loading && <Loading />}
@@ -83,7 +112,7 @@ export default function JobBoardPage() {
           ))}
         </ul>
       ))}
-      {posting && data && <PostRole options={data.postable_roles} onClose={() => setPosting(false)} onDone={() => { setPosting(false); reload(); }} />}
+      {posting && data && <PostRole options={data.postable_roles} projects={data.postable_projects ?? []} onClose={() => setPosting(false)} onDone={() => { setPosting(false); reload(); }} />}
     </div>
   );
 }

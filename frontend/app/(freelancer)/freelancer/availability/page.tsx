@@ -120,9 +120,6 @@ export default function AvailabilityPage() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
         <h1 className="font-display text-3xl text-burgundy">Availability</h1>
-        <p className="text-muted">
-          Mark the days you cannot work. Every other day counts as available, and the studio sees this when planning crew.
-        </p>
       </div>
 
       {!cal.can_edit && (

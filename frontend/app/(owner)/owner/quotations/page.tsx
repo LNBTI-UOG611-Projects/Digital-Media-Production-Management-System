@@ -59,7 +59,6 @@ export default function QuotationsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-burgundy">Quotations</h1>
-          <p className="text-muted">Build, send and track quotations. Every change after sending becomes a new version.</p>
         </div>
         <Link
           href="/owner/quotations/new"

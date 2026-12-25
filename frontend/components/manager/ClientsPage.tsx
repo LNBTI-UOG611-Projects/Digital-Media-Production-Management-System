@@ -24,7 +24,7 @@ export default function ClientsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHead title="Clients" subtitle="Individuals and companies, their contacts and projects" actions={<Btn onClick={() => setCreating(true)}>New client</Btn>} />
+      <PageHead title="Clients" actions={<Btn onClick={() => setCreating(true)}>New client</Btn>} />
       <Tabs label="Client status" value={status} onChange={setStatus}
         tabs={[{ value: "active", label: "Active", count: data?.counts.active }, { value: "archived", label: "Archived", count: data?.counts.archived }]} />
       <div className="w-full sm:w-80">

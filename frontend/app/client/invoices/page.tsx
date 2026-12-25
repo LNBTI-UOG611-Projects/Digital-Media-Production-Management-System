@@ -18,7 +18,7 @@ export default function InvoicesPage() {
 
   return (
     <>
-      <PageHeader title="Invoices" subtitle="What you have been billed, what you have paid and what is still due. Open an invoice to print it." />
+      <PageHeader title="Invoices" />
       {notice && <Notice onDismiss={() => setNotice("")}>{notice}</Notice>}
       <Loaded state={state}>
         {({ invoices, options }) => {

@@ -1,5 +1,7 @@
 """Load the demo data: python manage.py seed_demo [--reset]
 
+python manage.py seed_demo --faqs  adds or updates only the chatbot's FAQ articles (safe on a database in use).
+
 Reads core/seed/seed_data.json (one list of rows per table, in dependency order).
 Demo users get the password "Lova@1234".
 """
@@ -52,6 +54,23 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--reset", action="store_true", help="Delete existing data first")
         parser.add_argument("--apps", nargs="+", help="Only load these apps, e.g. --apps accounts clients")
+        parser.add_argument("--faqs", action="store_true",
+                            help="Only add or update the chatbot FAQ articles, by id; nothing else is touched")
+
+    def load_faqs(self, data):
+        from apps.chatbot.models import FaqArticle
+
+        created = 0
+        for row in data["tables"]["faq_article"]:
+            row = dict(row)
+            _, new = FaqArticle.objects.update_or_create(id=row.pop("id"), defaults=row)
+            created += new
+        rows = len(data["tables"]["faq_article"])
+        statements = connection.ops.sequence_reset_sql(no_style(), [FaqArticle])
+        with connection.cursor() as cur:
+            for s in statements:
+                cur.execute(s)
+        self.stdout.write(self.style.SUCCESS(f"FAQ articles: {created} added, {rows - created} updated."))
 
     def add_current_week_demo(self):
         """Demo work for THIS week (relative to the day you run the seed), so dashboards are never empty."""
@@ -85,7 +104,10 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **opts):
-        data = json.loads(DATA.read_text())
+        data = json.loads(DATA.read_text(encoding="utf-8"))
+        if opts["faqs"]:
+            self.load_faqs(data)
+            return
         wanted = set(opts["apps"] or [])
         tables = [t for t in data["order"] if t in MODELS and (not wanted or MODELS[t].split(".")[0] in wanted)]
         if opts["reset"]:

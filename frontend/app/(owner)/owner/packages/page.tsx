@@ -195,7 +195,6 @@ export default function PackagesPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-burgundy">Services, packages and pricing</h1>
-          <p className="text-muted">The price list your team builds quotations from.</p>
         </div>
         <Button
           className="inline-flex items-center gap-2"

@@ -1,16 +1,17 @@
+from django.db import transaction
 from django.db.models import Exists, OuterRef
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.assignments.models import Assignment
 from apps.freelancers.models import Invitation, JobApplication, OpenRole
-from apps.projects.models import ProjectRole
+from apps.projects.models import Project, ProjectRole
 
 from ..common import find, need
 from ..filters import OpenRoleFilter
 from ..serializers import OpenRoleCardSerializer, open_role_payload
-from ..services import jobboard
-from ..services.rules import ACTIVE
+from ..services import jobboard, projects
+from ..services.rules import ACTIVE, LOCKED_STAGES
 from .base import ManagerViewSet
 
 
@@ -26,11 +27,23 @@ class OpenRoleViewSet(ManagerViewSet):
         candidates = (ProjectRole.objects.filter(project__is_large=True, open_role__isnull=True).select_related("project")
                       .annotate(filled=Exists(Assignment.objects.filter(ACTIVE, project_role=OuterRef("pk")))))
         postable = [{"id": r.id, "label": f"{r.project.title}: {r.role_type}"} for r in candidates if jobboard.can_post(r) and not r.filled]
-        return Response({"results": OpenRoleCardSerializer(qs, many=True).data, "postable_roles": postable})
+        projects = (Project.objects.filter(is_large=True).exclude(stage__in=LOCKED_STAGES)
+                    .order_by("start_date", "title").values("id", "title"))
+        return Response({"results": OpenRoleCardSerializer(qs, many=True).data, "postable_roles": postable,
+                         "postable_projects": list(projects)})
 
     def create(self, request):
-        need(request.data, "project_role")
-        o = jobboard.post_open_role(find(ProjectRole, request.data["project_role"]), request.data, request.user)
+        """Post an existing role (project_role), or add a new role to a large project and post it (project, role_type,
+        optional count). A new role is only kept if it can be posted."""
+        if request.data.get("project_role"):
+            role = find(ProjectRole, request.data["project_role"])
+            o = jobboard.post_open_role(role, request.data, request.user)
+            return Response({"id": o.id}, status=201)
+        need(request.data, "project", "role_type")
+        project = find(Project, request.data["project"])
+        with transaction.atomic():
+            role = projects.add_role(project, {k: v for k, v in request.data.items() if k in ("role_type", "count")}, request.user)
+            o = jobboard.post_open_role(role, request.data, request.user)
         return Response({"id": o.id}, status=201)
 
     def retrieve(self, request, pk=None):

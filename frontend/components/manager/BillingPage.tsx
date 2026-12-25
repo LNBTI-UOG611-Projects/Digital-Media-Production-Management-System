@@ -21,7 +21,7 @@ export default function BillingPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHead title="Billing" subtitle="Invoices and payments. Create invoices from a project's page." />
+      <PageHead title="Billing" />
       {data && (
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-line bg-white p-4"><p className="text-xs uppercase tracking-wider text-muted">Owed on open invoices</p><p className="font-display text-2xl text-charcoal">{moneyExact(data.summary.outstanding)}</p></div>

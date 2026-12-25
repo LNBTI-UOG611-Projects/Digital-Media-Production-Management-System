@@ -34,7 +34,7 @@ export default function LeavePage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <PageHead title="Leave" subtitle="Approve or reject time off, or record it yourself. The person is told straight away."
+      <PageHead title="Leave"
         actions={<Btn onClick={() => { setSaved(null); setForm({}); }} disabled={!data}>Record leave</Btn>} />
       <Tabs label="Leave status" value={tab} onChange={(t) => { setTab(t); setSaved(null); setSavedId(null); }} tabs={[
         { value: "pending", label: "Waiting", count: data?.counts.pending }, { value: "approved", label: "Approved", count: data?.counts.approved }, { value: "rejected", label: "Rejected" }, { value: "cancelled", label: "Cancelled" },

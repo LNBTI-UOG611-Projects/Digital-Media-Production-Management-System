@@ -38,7 +38,6 @@ export default function OwnerDashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl text-burgundy">{greeting()}, {user.name}</h1>
-          <p className="text-muted">Here is where the studio stands today.</p>
         </div>
         <Button>New quotation</Button>
       </div>

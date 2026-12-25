@@ -1,4 +1,5 @@
 import PortalShell, { Icon, type NavItem } from "@/components/portal/PortalShell";
+import ChatWidget from "@/components/chatbot/ChatWidget";
 
 const nav: NavItem[] = [
   { href: "/client", label: "Dashboard", icon: <Icon d={["M3 12l9-8 9 8", "M5 10v10h14V10"]} /> },
@@ -15,6 +16,7 @@ export default function ClientLayout({ children }: LayoutProps<"/client">) {
   return (
     <PortalShell title="Client portal" nav={nav} requireRole="client">
       {children}
+      <ChatWidget />
     </PortalShell>
   );
 }

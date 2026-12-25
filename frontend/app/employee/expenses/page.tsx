@@ -69,7 +69,7 @@ export default function ExpensesPage() {
 
   return (
     <>
-      <PageHeader title="Expense claims" subtitle="Get paid back for money you spent on a project." />
+      <PageHeader title="Expense claims" />
       {notice && <Notice onDismiss={() => setNotice("")}>{notice}</Notice>}
 
       <Loaded state={state}>

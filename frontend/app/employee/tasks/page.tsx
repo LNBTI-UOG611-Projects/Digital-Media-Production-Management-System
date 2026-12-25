@@ -41,7 +41,6 @@ export default function TasksPage() {
     <>
       <PageHeader
         title="Tasks"
-        subtitle="Change a task's status from its menu, or drag the card to another column. Your manager is told when you finish one."
         action={
           projects.length > 1 && (
             <select aria-label="Filter by project" value={project} onChange={(e) => setProject(e.target.value)} className={`${inputClass} w-auto`}>

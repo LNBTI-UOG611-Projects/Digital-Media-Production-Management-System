@@ -78,10 +78,13 @@ async function request<T>(path: string, init: RequestInit = {}, canRetry = true)
   return res.json() as Promise<T>;
 }
 
-const send = <T,>(method: string, path: string, body?: unknown) =>
-  request<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+/** Extra request headers, e.g. { "X-Chat-Token": token } for a guest's chatbot session. */
+export type ExtraHeaders = Record<string, string>;
 
-export const apiGet = <T,>(path: string) => request<T>(path);
-export const apiPost = <T = unknown,>(path: string, body?: unknown) => send<T>("POST", path, body ?? {});
+const send = <T,>(method: string, path: string, body?: unknown, headers?: ExtraHeaders) =>
+  request<T>(path, { method, ...(headers ? { headers } : {}), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+export const apiGet = <T,>(path: string, headers?: ExtraHeaders) => request<T>(path, headers ? { headers } : {});
+export const apiPost = <T = unknown,>(path: string, body?: unknown, headers?: ExtraHeaders) => send<T>("POST", path, body ?? {}, headers);
 export const apiPatch = <T = unknown,>(path: string, body?: unknown) => send<T>("PATCH", path, body ?? {});
 export const apiDelete = (path: string) => send<void>("DELETE", path);

@@ -50,7 +50,7 @@ export default function DeliverablesPage() {
 
   return (
     <>
-      <PageHeader title="Deliverables" subtitle="Submit links to your work. Each submission becomes a new version for review." />
+      <PageHeader title="Deliverables" />
       {notice && <Notice onDismiss={() => setNotice("")}>{notice}</Notice>}
 
       <Loaded state={state}>
